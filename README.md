@@ -1,4 +1,5 @@
 # AgroRisk-AI
+
 ## 📊 Estruturação dos Dados
 
 ### 📌 Definição dos Dados
