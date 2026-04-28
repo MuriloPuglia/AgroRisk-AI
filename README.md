@@ -54,9 +54,24 @@ Os dados foram simulados com base em relações plausíveis observadas no contex
 - Menor distância de corpos d’água → maior instabilidade do solo  
 - Maior declividade do terreno → aumento do risco de instabilidade e atolamento  
 - Maior peso da máquina → maior pressão sobre o solo  
-- Tipo de pneu influencia diretamente a tração e estabilidade  
+- Tipo de pneu influencia diretamente a tração e estabilidade
+- Temperatura influencia indiretamente a umidade do solo, podendo reduzir ou manter a umidade dependendo das condições climáticas  
 
 A variável **ocorrencia_atolamento** representa o resultado final, sendo utilizada como variável alvo para modelos de classificação.
+
+---
+
+### 📈 Exemplos de Cenários de Risco
+
+Com base nas relações definidas no dataset, alguns cenários apresentam maior probabilidade de atolamento:
+
+- Se **chuva_72h > 70 mm** e **umidade_solo > 70%** → alto risco  
+- Se **tipo_solo = argiloso** e **umidade_solo elevada** → maior retenção de água  
+- Se **distancia_agua < 50 m** → maior chance de solo saturado  
+- Se **declividade > 5%** → maior instabilidade do terreno  
+- Se **peso_equipamento > 12000 kg** em solo úmido → maior pressão e risco  
+
+*Essas condições não são regras fixas, mas indicam padrões que aumentam a probabilidade de ocorrência de atolamento.*
 
 ---
 
