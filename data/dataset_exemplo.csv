@@ -1,1 +1,9 @@
-
+chuva_72h,tipo_solo,umidade_solo,declividade,distancia_agua,peso_equipamento,tipo_pneu,hora_operacao,historico_atolamentos,temperatura,ocorrencia_atolamento
+72,argiloso,88,7,12,13500,padrao,15,4,27,1
+15,arenoso,32,2,220,8200,alta_flutuacao,10,1,31,0
+55,franco,68,5,60,9800,padrao,16,2,26,1
+5,arenoso,22,1,280,7500,esteira,9,0,33,0
+95,argiloso,92,9,8,14500,padrao,13,6,25,1
+40,misto,60,4,80,10200,alta_flutuacao,11,2,29,0
+68,argiloso,85,6,20,12000,padrao,14,3,28,1
+12,arenoso,28,2,250,7800,esteira,8,0,34,0
