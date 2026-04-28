@@ -95,3 +95,6 @@ chuva_72h,tipo_solo,umidade_solo,declividade,distancia_agua,peso_equipamento,tip
 10,arenoso,25,1,290,7500,esteira,9,0,34,0
 85,argiloso,90,8,12,14100,padrao,14,5,26,1
 39,misto,58,4,88,10050,alta_flutuacao,11,2,29,0
+82,argiloso,90,8,14,13900,padrao,15,5,26,1
+28,arenoso,38,2,230,8400,alta_flutuacao,10,1,31,0
+67,franco,72,6,45,11200,padrao,14,3,27,1
