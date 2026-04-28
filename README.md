@@ -1,4 +1,4 @@
-# AgroRisk-AI
+# 🚀 AgroRisk-AI
 
 ## 📊 Estruturação dos Dados
 
@@ -25,14 +25,14 @@ As variáveis foram organizadas em cinco categorias principais:
 ### 🧾 Tabela de Variáveis
 
 | Variável | Tipo | Unidade | Descrição | Faixa Esperada |
-|----------|------|--------|----------|---------------|
+|----------|------|--------|----------|----------------|
 | chuva_72h | Numérico | mm | Chuva acumulada nas últimas 72 horas | 0 – 120 |
 | tipo_solo | Categórico | - | Tipo de solo (argiloso, arenoso, franco, misto) | - |
 | umidade_solo | Numérico | % | Umidade estimada do solo | 20 – 100 |
 | declividade | Numérico | % | Inclinação do terreno | 0 – 15 |
 | distancia_agua | Numérico | m | Distância até corpo d’água mais próximo | 1 – 300 |
 | peso_equipamento | Numérico | kg | Peso da máquina agrícola | 5000 – 15000 |
-| tipo_pneu | Categórico | - | Tipo de pneu (esteira, padrao, alta_flutuacao) | - |
+| tipo_pneu | Categórico | - | Tipo de pneu (esteira, padrão, alta flutuação) | - |
 | hora_operacao | Numérico | hora | Hora do dia da operação | 0 – 23 |
 | historico_atolamentos | Numérico | contagem | Ocorrências nos últimos 12 meses | 0 – 10 |
 | temperatura | Numérico | °C | Temperatura ambiente | 10 – 40 |
@@ -55,24 +55,24 @@ Os dados foram simulados com base em relações plausíveis observadas no contex
 - Menor distância de corpos d’água → maior instabilidade do solo  
 - Maior declividade do terreno → aumento do risco de instabilidade e atolamento  
 - Maior peso da máquina → maior pressão sobre o solo  
-- Tipo de pneu influencia diretamente a tração e estabilidade
-- Temperatura influencia indiretamente a umidade do solo, podendo reduzir ou manter a umidade dependendo das condições climáticas  
+- Tipo de pneu influencia diretamente a tração e estabilidade  
+- Temperatura influencia indiretamente a umidade do solo  
 
-A variável **ocorrencia_atolamento** representa o resultado final, sendo utilizada como variável alvo para modelos de classificação.
+A variável **ocorrencia_atolamento** representa o resultado final, sendo utilizada como variável alvo para um problema de **classificação de risco em IA supervisionada**.
 
 ---
 
-### 📈 Exemplos de Cenários de Risco
+### 📈 Cenários de Risco
 
 Com base nas relações definidas no dataset, alguns cenários apresentam maior probabilidade de atolamento:
 
-- Se **chuva_72h > 70 mm** e **umidade_solo > 70%** → alto risco  
-- Se **tipo_solo = argiloso** e **umidade_solo elevada** → maior retenção de água  
-- Se **distancia_agua < 50 m** → maior chance de solo saturado  
-- Se **declividade > 5%** → maior instabilidade do terreno  
-- Se **peso_equipamento > 12000 kg** em solo úmido → maior pressão e risco  
+- Se **chuva_72h alta** e **umidade_solo elevada** → maior risco  
+- Se **tipo_solo = argiloso** → maior retenção de água  
+- Se **distancia_agua baixa** → solo mais saturado  
+- Se **declividade elevada** → maior instabilidade do terreno  
+- Se **peso_equipamento alto** em solo úmido → maior pressão  
 
-**Essas condições não são regras fixas, mas indicam padrões que aumentam a probabilidade de ocorrência de atolamento.**
+Essas condições não são regras fixas, mas representam padrões que aumentam a probabilidade de ocorrência de atolamento.
 
 ---
 
