@@ -71,7 +71,7 @@ Com base nas relações definidas no dataset, alguns cenários apresentam maior 
 - Se **declividade > 5%** → maior instabilidade do terreno  
 - Se **peso_equipamento > 12000 kg** em solo úmido → maior pressão e risco  
 
-*Essas condições não são regras fixas, mas indicam padrões que aumentam a probabilidade de ocorrência de atolamento.*
+**Essas condições não são regras fixas, mas indicam padrões que aumentam a probabilidade de ocorrência de atolamento.**
 
 ---
 
