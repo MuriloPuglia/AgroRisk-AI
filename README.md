@@ -315,7 +315,7 @@ AgroRisk-AI/
 
 ## 12. Vídeo de Apresentação
 
-Link do vídeo: (adicionar link aqui)
+Link do vídeo: https://youtu.be/g8HmcF3Iu34?si=ojcyaJTjPhzfP3SI
 
 ---
 
