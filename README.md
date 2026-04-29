@@ -2,9 +2,9 @@
 
 ## 1. Descrição do Problema
 
-A operação de equipamentos agrícolas pesados (colheitadeiras, tratores, pulverizadores) está sujeita a riscos operacionais que hoje são tratados de forma reativa: o problema acontece, gera prejuízo, e só então há aprendizado. Uma colheitadeira atolada em solo encharcado pode gerar dezenas de milhares de reais em despesas de resgate, atrasar a janela de colheita e, em casos extremos, resultar em perda total do equipamento.
+  A operação de equipamentos agrícolas pesados (colheitadeiras, tratores, pulverizadores) está sujeita a riscos operacionais que hoje são tratados de forma reativa: o problema acontece, gera prejuízo, e só então há aprendizado. Uma colheitadeira atolada em solo encharcado pode gerar dezenas de milhares de reais em despesas de resgate, atrasar a janela de colheita e, em casos extremos, resultar em perda total do equipamento.
 
-O cenário escolhido como foco é o de atolamento ou tombamento de colheitadeira em operação próxima a corpos d'água após períodos de chuva. Esse cenário concentra os fatores de risco mais relevantes do desafio: condição climática recente, tipo e umidade do solo, proximidade de água, declividade do terreno e características do equipamento.
+  O cenário escolhido como foco é o de atolamento ou tombamento de colheitadeira em operação próxima a corpos d'água após períodos de chuva. Esse cenário concentra os fatores de risco mais relevantes do desafio: condição climática recente, tipo e umidade do solo, proximidade de água, declividade do terreno e características do equipamento.
 Hoje o operador decide se entra ou não na lavoura com base em experiência e observação visual. Isso funciona em condições óbvias (solo claramente alagado), mas falha nos casos limítrofes — solo aparentemente firme na superfície mas instável em profundidade. É nesses casos que mora a maior parte das ocorrências evitáveis.
 
 Impactos:
@@ -18,7 +18,7 @@ Impactos:
 
 ## 2. Solução Proposta
 
-Um score de risco operacional de 0 a 100 entregue ao operador antes do início da operação, calculado a partir de variáveis ambientais, características da gleba e perfil do equipamento. O score vem acompanhado de classificação (Baixo / Médio / Alto) e de uma recomendação objetiva (proceder, ajustar rota, adiar).
+  Um score de risco operacional de 0 a 100 entregue ao operador antes do início da operação, calculado a partir de variáveis ambientais, características da gleba e perfil do equipamento. O score vem acompanhado de classificação (Baixo / Médio / Alto) e de uma recomendação objetiva (proceder, ajustar rota, adiar).
 
 O que o sistema entrega:
 
@@ -39,15 +39,15 @@ Tipo de saída:
 
 #### Persona 1 - Operador de Colheitadeira
 
-Profissional que opera o equipamento em campo. Experiência prática consolidada, decisões de curto prazo sob pressão de janela operacional. Precisa de informação rápida e clara antes de entrar na lavoura, recomendação objetiva (vai / não vai / ajusta rota), e confiança de que o sistema considera as condições reais do dia. A solução entrega um alerta visual simples no app antes de ligar o equipamento, reduzindo a chance de entrar em área de risco que não estava óbvia visualmente.
+  Profissional que opera o equipamento em campo. Experiência prática consolidada, decisões de curto prazo sob pressão de janela operacional. Precisa de informação rápida e clara antes de entrar na lavoura, recomendação objetiva (vai / não vai / ajusta rota), e confiança de que o sistema considera as condições reais do dia. A solução entrega um alerta visual simples no app antes de ligar o equipamento, reduzindo a chance de entrar em área de risco que não estava óbvia visualmente.
 
 #### Persona 2 - Gestor da Fazenda
 
-Responsável pelo planejamento operacional da propriedade. Coordena múltiplos equipamentos, operadores e glebas. Pensa na janela de colheita, custo e cronograma. Precisa de visão consolidada do risco em todas as glebas, capacidade de priorizar quais áreas operar primeiro, e histórico de eventos para aprender padrões da propriedade. A solução entrega um dashboard com mapa de risco da fazenda, filtros por equipamento e gleba, permitindo replanejar a ordem das operações.
+  Responsável pelo planejamento operacional da propriedade. Coordena múltiplos equipamentos, operadores e glebas. Pensa na janela de colheita, custo e cronograma. Precisa de visão consolidada do risco em todas as glebas, capacidade de priorizar quais áreas operar primeiro, e histórico de eventos para aprender padrões da propriedade. A solução entrega um dashboard com mapa de risco da fazenda, filtros por equipamento e gleba, permitindo replanejar a ordem das operações.
 
 #### Persona 3 - Analista de Risco da Seguradora
 
-Profissional da Sompo, responsável por avaliar exposição ao risco e calcular prêmios. Trabalha com dados agregados. Precisa de dados anonimizados sobre padrões de risco por região, tipo de solo e equipamento, indicadores de sinistralidade preditiva, e evidência de que clientes que usam a solução têm menor sinistralidade. A solução entrega relatórios agregados e um painel analítico para cruzar fatores de risco com sinistralidade real.
+  Profissional da Sompo, responsável por avaliar exposição ao risco e calcular prêmios. Trabalha com dados agregados. Precisa de dados anonimizados sobre padrões de risco por região, tipo de solo e equipamento, indicadores de sinistralidade preditiva, e evidência de que clientes que usam a solução têm menor sinistralidade. A solução entrega relatórios agregados e um painel analítico para cruzar fatores de risco com sinistralidade real.
 
 ---
 
@@ -55,9 +55,9 @@ Profissional da Sompo, responsável por avaliar exposição ao risco e calcular 
 
 #### 4.1 - Definição dos Dados
 
-Foi desenvolvido um conjunto de dados simulado representando condições reais de operação de máquinas agrícolas, com foco na previsão de risco de atolamento em áreas próximas a corpos d'água após períodos de chuva.
+  Foi desenvolvido um conjunto de dados simulado representando condições reais de operação de máquinas agrícolas, com foco na previsão de risco de atolamento em áreas próximas a corpos d'água após períodos de chuva.
 
-As variáveis foram definidas com base em fatores ambientais e operacionais que influenciam diretamente esse risco, permitindo representar diferentes cenários de operação.
+  As variáveis foram definidas com base em fatores ambientais e operacionais que influenciam diretamente esse risco, permitindo representar diferentes cenários de operação.
 
 ---
 
@@ -135,9 +135,9 @@ Os dados são simulados, mas baseados em padrões plausíveis do mundo real.
 
 Foram considerados:
 
-- volumes de chuva típicos de dados meteorológicos  
-- comportamento de diferentes tipos de solo  
-- características operacionais de máquinas agrícolas  
+- Volumes de chuva típicos de dados meteorológicos  
+- Comportamento de diferentes tipos de solo  
+- Características operacionais de máquinas agrícolas  
 
 As faixas foram definidas para representar condições realistas de operação, garantindo coerência para análise e modelagem.
 
@@ -145,9 +145,9 @@ As faixas foram definidas para representar condições realistas de operação, 
 
 ## 5. Arquitetura da Solução
 
-A solução segue um fluxo dividido em quatro etapas: coleta dos dados de entrada, processamento e preparação, execução do modelo preditivo e entrega da saída ao usuário.
+  A solução segue um fluxo dividido em quatro etapas: coleta dos dados de entrada, processamento e preparação, execução do modelo preditivo e entrega da saída ao usuário.
 
-Os dados climáticos são obtidos automaticamente via API Open-Meteo. Os dados da gleba e do equipamento são inseridos pelo gestor no cadastro. Após a coleta, os dados passam por limpeza, validação e transformação das variáveis categóricas. O modelo recebe essas variáveis processadas, gera uma probabilidade de atolamento e a converte em score de 0 a 100, classificado em nível de risco e traduzido em uma recomendação objetiva para o operador.
+  Os dados climáticos são obtidos automaticamente via API Open-Meteo. Os dados da gleba e do equipamento são inseridos pelo gestor no cadastro. Após a coleta, os dados passam por limpeza, validação e transformação das variáveis categóricas. O modelo recebe essas variáveis processadas, gera uma probabilidade de atolamento e a converte em score de 0 a 100, classificado em nível de risco e traduzido em uma recomendação objetiva para o operador.
 
 ```mermaid
 flowchart TD
@@ -208,11 +208,11 @@ flowchart TD
 
 ## 6. Proposta do Modelo Preditivo
 
-O problema é tratado como uma **classificação binária**: prever se haverá ou não ocorrência de atolamento (`ocorrencia_atolamento = 0 ou 1`).
+  O problema é tratado como uma **classificação binária**: prever se haverá ou não ocorrência de atolamento (`ocorrencia_atolamento = 0 ou 1`).
 
 **Algoritmo baseline: Random Forest**
 
-O Random Forest foi escolhido como ponto de partida por ser a opção mais defensável para este dataset. Ele lida bem com a mistura de variáveis numéricas e categóricas presente nos dados, é robusto a outliers e não exige tuning agressivo para entregar um baseline confiável. Além disso, oferece feature importance nativa — o que permite identificar quais variáveis mais contribuíram para cada score, entregando explicabilidade direta ao operador.
+  O Random Forest foi escolhido como ponto de partida por ser a opção mais defensável para este dataset. Ele lida bem com a mistura de variáveis numéricas e categóricas presente nos dados, é robusto a outliers e não exige tuning agressivo para entregar um baseline confiável. Além disso, oferece feature importance nativa — o que permite identificar quais variáveis mais contribuíram para cada score, entregando explicabilidade direta ao operador.
 
 **Entradas do modelo**
 
@@ -224,11 +224,11 @@ Probabilidade de ocorrência convertida em score de 0 a 100, com classificação
 
 **Métricas de avaliação previstas**
 
-Precisão, Recall, F1-Score e AUC-ROC. O Recall receberá ênfase especial: um falso negativo — o modelo indicar baixo risco quando o risco é real — significa o equipamento atolar de fato, que é o custo mais alto do sistema.
+  Precisão, Recall, F1-Score e AUC-ROC. O Recall receberá ênfase especial: um falso negativo — o modelo indicar baixo risco quando o risco é real — significa o equipamento atolar de fato, que é o custo mais alto do sistema.
 
 **Explicabilidade**
 
-O top 3 de fatores que mais contribuíram para o score será exibido ao operador (ex.: "Chuva 72h: 85mm | Solo argiloso | Distância até rio: 40m"), gerado via feature importance do modelo.
+  O top 3 de fatores que mais contribuíram para o score será exibido ao operador (ex.: "Chuva 72h: 85mm | Solo argiloso | Distância até rio: 40m"), gerado via feature importance do modelo.
 
 **Alternativas para sprints futuras**
 
@@ -259,7 +259,7 @@ O sistema contará com um dashboard que apresenta:
 | Recomendação: NÃO OPERAR        |
 ```
 
-Esse exemplo ilustra como o usuário (operador ou gestor) visualizaria as informações e tomaria decisões com base nos alertas gerados pelo sistema.
+  Esse exemplo ilustra como o usuário (operador ou gestor) visualizaria as informações e tomaria decisões com base nos alertas gerados pelo sistema.
 
 ---
 
