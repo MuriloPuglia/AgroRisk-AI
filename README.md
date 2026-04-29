@@ -1,5 +1,3 @@
-
-
 # AgroRisk AI
 
 ## 1. Descrição do Problema
@@ -57,19 +55,19 @@ Profissional da Sompo, responsável por avaliar exposição ao risco e calcular 
 
 #### 4.1 - Definição dos Dados
 
-Foi desenvolvido um conjunto de dados simulado representando condições reais de operação de máquinas agrícolas, com foco na previsão de risco de atolamento em áreas próximas a corpos d’água após períodos de chuva.
+Foi desenvolvido um conjunto de dados simulado representando condições reais de operação de máquinas agrícolas, com foco na previsão de risco de atolamento em áreas próximas a corpos d'água após períodos de chuva.
 
 As variáveis foram definidas com base em fatores ambientais e operacionais que influenciam diretamente esse risco, permitindo representar diferentes cenários de operação.
 
 ---
 
-#### 4.2 - Organização das Variáveis:
+#### 4.2 - Organização das Variáveis
 
 As variáveis foram organizadas em cinco categorias principais:
 
 - **Clima**: chuva acumulada e temperatura  
 - **Solo**: tipo e umidade do solo  
-- **Localização**: distância até corpos d’água  
+- **Localização**: distância até corpos d'água  
 - **Operação**: peso do equipamento, tipo de pneu e horário da operação  
 - **Histórico**: ocorrências anteriores de atolamento
   
@@ -83,7 +81,7 @@ As variáveis foram organizadas em cinco categorias principais:
 | tipo_solo | Categórico | - | Tipo de solo (argiloso, arenoso, franco, misto) | - |
 | umidade_solo | Numérico | % | Umidade estimada do solo | 20 – 100 |
 | declividade | Numérico | % | Inclinação do terreno | 0 – 15 |
-| distancia_agua | Numérico | m | Distância até corpo d’água mais próximo | 1 – 300 |
+| distancia_agua | Numérico | m | Distância até corpo d'água mais próximo | 1 – 300 |
 | peso_equipamento | Numérico | kg | Peso da máquina agrícola | 5000 – 15000 |
 | tipo_pneu | Categórico | - | Tipo de pneu (esteira, padrão, alta flutuação) | - |
 | hora_operacao | Numérico | hora | Hora do dia da operação | 0 – 23 |
@@ -97,6 +95,8 @@ As variáveis foram organizadas em cinco categorias principais:
 
 Exemplo de dataset: [dataset_exemplo.csv](data/dataset_exemplo.csv)
 
+Análise exploratória completa disponível em: [Notebook no Google Colab](https://colab.research.google.com/drive/1Fyh3D1CHSyGYSf4kCDrNL-DWcD1EUzF3)
+
 ---
 
 #### 4.5 - Lógica dos Dados
@@ -105,7 +105,7 @@ Os dados foram simulados com base em relações plausíveis observadas no contex
 
 - Maior volume de chuva → aumento da umidade do solo → maior risco  
 - Solos argilosos → maior retenção de água → maior risco  
-- Menor distância de corpos d’água → maior instabilidade do solo  
+- Menor distância de corpos d'água → maior instabilidade do solo  
 - Maior declividade do terreno → aumento do risco de instabilidade e atolamento  
 - Maior peso da máquina → maior pressão sobre o solo  
 - Tipo de pneu influencia diretamente a tração e estabilidade  
@@ -129,7 +129,7 @@ Essas condições não são regras fixas, mas representam padrões que aumentam 
 
 ---
 
-#### 4. 7 - Origem dos Dados Simulados
+#### 4.7 - Origem dos Dados Simulados
 
 Os dados são simulados, mas baseados em padrões plausíveis do mundo real.
 
@@ -145,15 +145,96 @@ As faixas foram definidas para representar condições realistas de operação, 
 
 ## 5. Arquitetura da Solução
 
-Fluxo simples do sistema (precisa da arquitetura pronta)
+A solução segue um fluxo dividido em quatro etapas: coleta dos dados de entrada, processamento e preparação, execução do modelo preditivo e entrega da saída ao usuário.
 
-Diagrama disponível em: `docs/architecture.png`
+Os dados climáticos são obtidos automaticamente via API Open-Meteo. Os dados da gleba e do equipamento são inseridos pelo gestor no cadastro. Após a coleta, os dados passam por limpeza, validação e transformação das variáveis categóricas. O modelo recebe essas variáveis processadas, gera uma probabilidade de atolamento e a converte em score de 0 a 100, classificado em nível de risco e traduzido em uma recomendação objetiva para o operador.
+
+```mermaid
+flowchart TD
+    subgraph ENTRADA["Coleta de Dados"]
+        CLI["API Open-Meteo"]
+        TER["Cadastro da Gleba"]
+        EQP["Cadastro do Equipamento"]
+    end
+
+    subgraph PROC["Processamento"]
+        CLEAN["Limpeza e Validação"]
+        ENC["Encoding de Variáveis Categóricas"]
+    end
+
+    subgraph MODELO["Modelo Preditivo"]
+        RF["Random Forest"]
+        PROB["Probabilidade de Atolamento"]
+    end
+
+    subgraph SAIDA["Saída"]
+        SCORE["Score de Risco 0 a 100"]
+        NIVEL["Classificação: Baixo, Médio ou Alto"]
+        REC["Recomendação ao Operador"]
+    end
+
+    CLI --> CLEAN
+    TER --> CLEAN
+    EQP --> CLEAN
+    CLEAN --> ENC
+    ENC --> RF
+    RF --> PROB
+    PROB --> SCORE
+    SCORE --> NIVEL
+    NIVEL --> REC
+```
+
+### Descrição dos componentes
+
+**Coleta de Dados**
+- **API Open-Meteo** — fornece dados climáticos automaticamente: chuva acumulada nas últimas 72h, umidade do solo e temperatura.
+- **Cadastro da Gleba** — inserido pelo gestor: tipo de solo, declividade e distância até corpos d'água.
+- **Cadastro do Equipamento** — inserido pelo gestor: peso e tipo de pneu.
+
+**Processamento**
+- **Limpeza e Validação** — verificação de valores ausentes e consistência dos dados antes da entrada no modelo.
+- **Encoding de Variáveis Categóricas** — conversão de `tipo_solo` e `tipo_pneu` em variáveis numéricas via one-hot encoding, necessário para o funcionamento do modelo.
+
+**Modelo Preditivo**
+- **Random Forest** — algoritmo de classificação baseado em conjunto de árvores de decisão. Escolhido por lidar bem com a mistura de variáveis numéricas e categóricas do dataset, ser robusto a outliers e não exigir tuning agressivo para um baseline.
+- **Probabilidade de Atolamento** — saída direta do modelo, valor entre 0 e 1 convertido em escala de 0 a 100.
+
+**Saída**
+- **Score de Risco 0 a 100** — probabilidade convertida em escala legível.
+- **Classificação** — Baixo (0–30), Médio (31–70), Alto (71–100).
+- **Recomendação ao Operador** — texto direto baseado no nível de risco: proceder, ajustar rota ou adiar a operação.
 
 ---
 
 ## 6. Proposta do Modelo Preditivo
 
-classificação de risco (precisa do modelo preditivo pronto) 
+O problema é tratado como uma **classificação binária**: prever se haverá ou não ocorrência de atolamento (`ocorrencia_atolamento = 0 ou 1`).
+
+**Algoritmo baseline: Random Forest**
+
+O Random Forest foi escolhido como ponto de partida por ser a opção mais defensável para este dataset. Ele lida bem com a mistura de variáveis numéricas e categóricas presente nos dados, é robusto a outliers e não exige tuning agressivo para entregar um baseline confiável. Além disso, oferece feature importance nativa — o que permite identificar quais variáveis mais contribuíram para cada score, entregando explicabilidade direta ao operador.
+
+**Entradas do modelo**
+
+Todas as variáveis do dataset após processamento: `chuva_72h`, `umidade_solo`, `temperatura`, `declividade`, `distancia_agua`, `peso_equipamento`, `hora_operacao`, `historico_atolamentos`, e as variáveis geradas pelo encoding de `tipo_solo` e `tipo_pneu`.
+
+**Saída do modelo**
+
+Probabilidade de ocorrência convertida em score de 0 a 100, com classificação em faixas: Baixo (0–30), Médio (31–70) e Alto (71–100).
+
+**Métricas de avaliação previstas**
+
+Precisão, Recall, F1-Score e AUC-ROC. O Recall receberá ênfase especial: um falso negativo — o modelo indicar baixo risco quando o risco é real — significa o equipamento atolar de fato, que é o custo mais alto do sistema.
+
+**Explicabilidade**
+
+O top 3 de fatores que mais contribuíram para o score será exibido ao operador (ex.: "Chuva 72h: 85mm | Solo argiloso | Distância até rio: 40m"), gerado via feature importance do modelo.
+
+**Alternativas para sprints futuras**
+
+Gradient Boosting / XGBoost como evolução do baseline, e Regressão Logística como modelo interpretável de comparação.
+
+> Nesta Sprint 1 nenhum modelo está treinado — esta seção representa a proposta de abordagem.
 
 ---
 
@@ -166,59 +247,57 @@ O sistema contará com um dashboard que apresenta:
 - Alertas automáticos
 - Recomendações operacionais
 
-  
-🔍 Exemplo de visualização (wireframe simples)
+**Exemplo de visualização (wireframe)**
 
-
+```
 |      AgroRisk AI Dashboard      |
 |---------------------------------|
-| 🔴 Risco: 82 (ALTO)             |
-| 🌧 Clima: Chuva forte           |
-| 🌱 Solo: Muito úmido            |
-| 🚜 Operação: Colheita           |
-| ⚠️ Recomendação: NÃO OPERAR     |
-
+| RISCO: 82 (ALTO)                |
+| Clima: Chuva forte              |
+| Solo: Muito úmido               |
+| Operação: Colheita              |
+| Recomendação: NÃO OPERAR        |
+```
 
 Esse exemplo ilustra como o usuário (operador ou gestor) visualizaria as informações e tomaria decisões com base nos alertas gerados pelo sistema.
-
 
 ---
 
 ## 8. Segurança
 
-* Controle de acesso por perfil de usuário
-* Proteção de dados em ambiente seguro
-* Registro de logs de operação
-* Garantia de integridade dos dados
+- Controle de acesso por perfil de usuário
+- Proteção de dados em ambiente seguro
+- Registro de logs de operação
+- Garantia de integridade dos dados
 
 ---
 
 ## 9. Planejamento das Próximas Etapas
 
-#### Sprint 2:
+#### Sprint 2
 
-* Criação do dataset completo
-* Implementação inicial do modelo de IA
+- Criação do dataset completo
+- Implementação inicial do modelo de IA
 
-#### Sprint 3:
+#### Sprint 3
 
-* Desenvolvimento do dashboard
-* Integração dos dados
+- Desenvolvimento do dashboard
+- Integração dos dados
 
-#### Sprint Final:
+#### Sprint Final
 
-* Protótipo funcional
-* Testes e validação
+- Protótipo funcional
+- Testes e validação
 
 ---
 
 ## 10. Divisão de Tarefas
 
-* Pessoa 1: Documentação e personas
-* Pessoa 2: Dados e dataset
-* Pessoa 3: Modelo preditivo
-* Pessoa 4: Arquitetura e segurança
-* Pessoa 5: Repositório, README, vídeo e gestão
+- Pessoa 1: Documentação e personas
+- Pessoa 2: Dados e dataset
+- Pessoa 3: Modelo preditivo
+- Pessoa 4: Arquitetura e segurança
+- Pessoa 5: Repositório, README, vídeo e gestão
 
 ---
 
@@ -238,7 +317,7 @@ AgroRisk-AI/
 
 ## 12. Vídeo de Apresentação
 
-📌 Link do vídeo: (adicionar link aqui)
+Link do vídeo: (adicionar link aqui)
 
 ---
 
@@ -247,4 +326,3 @@ AgroRisk-AI/
 O AgroRisk AI propõe uma abordagem inovadora para o setor agrícola, utilizando dados e Inteligência Artificial para antecipar riscos e melhorar a tomada de decisão.
 
 A solução contribui para a redução de prejuízos, aumento da eficiência operacional e maior segurança no uso de equipamentos agrícolas.
-
