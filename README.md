@@ -308,8 +308,6 @@ AgroRisk-AI/
 │
 ├── README.md
 ├── data/
-├── docs/
-├── presentation/
 └── video/
 ```
 
