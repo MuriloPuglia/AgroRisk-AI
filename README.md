@@ -434,7 +434,7 @@ Os códigos Python utilizados para geração e organização dos dados simulados
 | Arquivo | Finalidade |
 |---|---|
 | `gerador_dados.py` | Geração dos dados simulados |
-| `export_oracle.py` | Exportação para Oracle SQL |
+
 
 ---
 
@@ -460,11 +460,17 @@ As capturas de tela da execução do projeto foram organizadas na pasta:
 
 ### Evidências incluídas
 
-- Execução do Python no VS Code
-- Inserção dos dados no Oracle SQL Developer
-- Consultas SQL funcionando
-- Estrutura das tabelas
-- Visualização dos registros armazenados
+## 1 - Tabelas Criadas
+Print demonstrando a criação das tabelas `SENSORES_OPERACAO`, `RISCO_OPERACIONAL` e `ALERTAS` no Oracle SQL Developer.
+
+## 2 - 200 Dados Inseridos
+Print mostrando a execução dos inserts SQL e a persistência dos aproximadamente 200 registros simulados no banco de dados.
+
+## 3 - Visualização dos Dados
+Print exibindo consultas `SELECT` realizadas na tabela `RISCO_OPERACIONAL`, permitindo visualizar os registros armazenados.
+
+## 4 - Validação dos Riscos
+Print demonstrando a validação dos níveis de risco (`BAIXO`, `MEDIO` e `ALTO`) presentes nos dados persistidos.
 
 ---
 
