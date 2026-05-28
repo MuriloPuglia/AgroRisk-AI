@@ -325,6 +325,8 @@ O AgroRisk AI propõe uma abordagem inovadora para o setor agrícola, utilizando
 
 A solução contribui para a redução de prejuízos, aumento da eficiência operacional e maior segurança no uso de equipamentos agrícolas.
 
+----------
+
 
 # 13. Sprint 2
 
