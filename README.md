@@ -458,7 +458,7 @@ O dataset gerado para validação e persistência também foi disponibilizado em
 
 As capturas de tela da execução do projeto foram organizadas na pasta:
 
-📂 [Evidências da Sprint](./prints/prints.md)
+📂 [Evidências da Sprint](./prints/evidencias.md)
 
 ### Evidências incluídas
 
