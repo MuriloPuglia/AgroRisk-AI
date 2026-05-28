@@ -324,3 +324,157 @@ Link do vídeo: https://youtu.be/g8HmcF3Iu34?si=ojcyaJTjPhzfP3SI
 O AgroRisk AI propõe uma abordagem inovadora para o setor agrícola, utilizando dados e Inteligência Artificial para antecipar riscos e melhorar a tomada de decisão.
 
 A solução contribui para a redução de prejuízos, aumento da eficiência operacional e maior segurança no uso de equipamentos agrícolas.
+
+
+# 13. Sprint 2
+
+## 13.1 Integração e Persistência de Dados
+
+Nesta etapa foi implementada a camada de persistência de dados do projeto AgroRisk AI utilizando Oracle SQL Developer e Python.
+
+O objetivo desta etapa foi estruturar o armazenamento das informações operacionais agrícolas para permitir a futura integração com dashboards, alertas operacionais e modelos preditivos.
+
+A integração foi organizada no fluxo:
+
+Sensores/Simulação → Python → Oracle SQL → Persistência dos Dados → Futuras análises e alertas
+
+---
+
+## 13.2 Estrutura do Banco de Dados
+
+Foram criadas tabelas responsáveis pela organização das informações operacionais e armazenamento dos registros simulados.
+
+### Tabelas desenvolvidas
+
+| Tabela | Finalidade |
+|---|---|
+| `RISCO_OPERACIONAL` | Armazenamento principal dos dados operacionais e classificação de risco |
+| `SENSORES_OPERACAO` | Estrutura preparada para futuras integrações com sensores |
+| `ALERTAS` | Estrutura preparada para futuras notificações e alertas automáticos |
+
+---
+
+## 13.3 Modelagem das Informações
+
+A tabela principal foi estruturada para armazenar variáveis relacionadas às condições operacionais agrícolas.
+
+### Variáveis utilizadas
+
+| Campo | Descrição |
+|---|---|
+| `EQUIPAMENTO` | Máquina agrícola utilizada |
+| `CHUVA_72H` | Volume de chuva acumulada |
+| `UMIDADE_SOLO` | Percentual de umidade do solo |
+| `DECLIVIDADE` | Inclinação do terreno |
+| `DISTANCIA_AGUA` | Distância de corpos d’água |
+| `TEMPERATURA` | Temperatura ambiente |
+| `TIPO_SOLO` | Classificação do solo |
+| `TIPO_PNEU` | Tipo de pneu do equipamento |
+| `DATA_COLETA` | Data de registro |
+| `NIVEL_RISCO` | Classificação do risco operacional |
+
+---
+
+## 13.4 Simulação e Inserção dos Dados
+
+Foi desenvolvido um processo de geração de dados simulados utilizando Python.
+
+Os dados foram criados com comportamento coerente para representar cenários agrícolas reais envolvendo:
+
+- Solo seco
+- Solo úmido
+- Áreas próximas à água
+- Terrenos inclinados
+- Condições de alto risco operacional
+
+Ao final da simulação, foram inseridos mais de 200 registros no banco de dados Oracle.
+
+---
+
+## 13.5 Validação dos Dados
+
+Após a inserção dos registros, os dados foram validados para garantir coerência entre as variáveis e o nível de risco atribuído.
+
+### Exemplos de validação realizada
+
+| Condição | Resultado esperado |
+|---|---|
+| Alta chuva + solo úmido + proximidade da água | Risco ALTO |
+| Condições moderadas | Risco MÉDIO |
+| Baixa chuva + solo seco + distância da água | Risco BAIXO |
+
+A validação confirmou consistência entre os dados simulados e os cenários operacionais representados.
+
+---
+
+## 13.6 Scripts SQL
+
+Os scripts SQL utilizados na criação das tabelas e inserção dos dados estão disponíveis na pasta abaixo:
+
+📂 [Scripts SQL](./sql)
+
+### Arquivos disponíveis
+
+| Arquivo | Finalidade |
+|---|---|
+| `create_tables.sql` | Criação das tabelas |
+| `inserts_dados.sql` | Inserção dos registros simulados |
+| `consultas.sql` | Queries de validação e análise |
+
+---
+
+## 13.7 Scripts Python
+
+Os códigos Python utilizados para geração e organização dos dados simulados estão disponíveis na pasta:
+
+📂 [Scripts Python](./python/gerador_dados.py)
+
+### Arquivos disponíveis
+
+| Arquivo | Finalidade |
+|---|---|
+| `gerador_dados.py` | Geração dos dados simulados |
+| `export_oracle.py` | Exportação para Oracle SQL |
+
+---
+
+## 13.8 Dataset CSV
+
+O dataset gerado para validação e persistência também foi disponibilizado em formato CSV.
+
+📂 [Dataset CSV](./data/risco_operacional_200_dados.cvs)
+
+### Arquivo disponível
+
+| Arquivo | Descrição |
+|---|---|
+| `risco_operacional_200_dados.cvs` | Base simulada com os registros operacionais |
+
+---
+
+## 13.9 Evidências da Sprint
+
+As capturas de tela da execução do projeto foram organizadas na pasta:
+
+📂 [Evidências da Sprint](./prints/prints.md)
+
+### Evidências incluídas
+
+- Execução do Python no VS Code
+- Inserção dos dados no Oracle SQL Developer
+- Consultas SQL funcionando
+- Estrutura das tabelas
+- Visualização dos registros armazenados
+
+---
+
+## 13.10 Consultas SQL Realizadas
+
+Foram executadas consultas para validação da persistência e organização dos dados.
+
+### Exemplos
+
+- Quantidade total de registros
+- Consulta por nível de risco
+- Ordenação por maior risco
+- Visualização dos equipamentos cadastrados
