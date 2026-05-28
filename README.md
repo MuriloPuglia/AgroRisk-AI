@@ -462,16 +462,16 @@ As capturas de tela da execução do projeto foram organizadas na pasta:
 
 ### Evidências incluídas
 
-## 1 - Tabelas Criadas
+ 1 - Tabelas Criadas
 Print demonstrando a criação das tabelas `SENSORES_OPERACAO`, `RISCO_OPERACIONAL` e `ALERTAS` no Oracle SQL Developer.
 
-## 2 - 200 Dados Inseridos
+ 2 - 200 Dados Inseridos
 Print mostrando a execução dos inserts SQL e a persistência dos aproximadamente 200 registros simulados no banco de dados.
 
-## 3 - Visualização dos Dados
+ 3 - Visualização dos Dados
 Print exibindo consultas `SELECT` realizadas na tabela `RISCO_OPERACIONAL`, permitindo visualizar os registros armazenados.
 
-## 4 - Validação dos Riscos
+ 4 - Validação dos Riscos
 Print demonstrando a validação dos níveis de risco (`BAIXO`, `MEDIO` e `ALTO`) presentes nos dados persistidos.
 
 ---
