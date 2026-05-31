@@ -77,25 +77,30 @@ As variáveis foram organizadas em cinco categorias principais:
 
 | Variável | Tipo | Unidade | Descrição | Faixa Esperada |
 |----------|------|--------|----------|----------------|
+| equipamento | Categórico | - | Tipo de máquina (Trator, Colheitadeira, Pulverizador) | - |
 | chuva_72h | Numérico | mm | Chuva acumulada nas últimas 72 horas | 0 – 120 |
-| tipo_solo | Categórico | - | Tipo de solo (argiloso, arenoso, franco, misto) | - |
-| umidade_solo | Numérico | % | Umidade estimada do solo | 20 – 100 |
-| declividade | Numérico | % | Inclinação do terreno | 0 – 15 |
-| distancia_agua | Numérico | m | Distância até corpo d'água mais próximo | 1 – 300 |
+| tipo_solo | Categórico | - | Tipo de solo (argiloso, franco, arenoso) | - |
+| umidade_solo | Numérico | % | Umidade estimada do solo | 0 – 100 |
+| declividade | Numérico | ° | Inclinação do terreno | 0 – 20 |
+| distancia_agua | Numérico | m | Distância até corpo d'água mais próximo | 1 – 1000 |
 | peso_equipamento | Numérico | kg | Peso da máquina agrícola | 5000 – 15000 |
-| tipo_pneu | Categórico | - | Tipo de pneu (esteira, padrão, alta flutuação) | - |
-| hora_operacao | Numérico | hora | Hora do dia da operação | 0 – 23 |
-| historico_atolamentos | Numérico | contagem | Ocorrências nos últimos 12 meses | 0 – 10 |
+| tipo_pneu | Categórico | - | Tipo de pneu (padrao, esteira, alta_flutuacao) | - |
+| hora_operacao | Numérico | hora | Hora do dia da operação | 8 – 16 |
+| historico_atolamentos | Numérico | contagem | Ocorrências históricas na área | 0 – 10 |
 | temperatura | Numérico | °C | Temperatura ambiente | 10 – 40 |
-| ocorrencia_atolamento | Binário | - | 0 = não atolou / 1 = atolou | - |
+| ocorrencia_atolamento | Binário | - | 0 = não atolou / 1 = atolou (auxiliar) | 0 / 1 |
+| nivel_risco | Categórico | - | **Variável alvo**: BAIXO / MEDIO / ALTO | - |
 
 ---
 
-#### 4.4 - Exemplo de Dataset Simulado
+#### 4.4 - Dataset Padronizado
 
-Exemplo de dataset: [dataset_exemplo.csv](data/dataset_exemplo.csv)
+O dataset principal utilizado para treinamento do modelo está disponível em: [dataset_agrorisk.csv](data/dataset_agrorisk.csv)
 
-Análise exploratória completa disponível em: [Notebook no Google Colab](https://colab.research.google.com/drive/1Fyh3D1CHSyGYSf4kCDrNL-DWcD1EUzF3)
+- **300 registros** com distribuição balanceada (≈33% por classe)
+- Gerado pelo script [gerador_dataset.py](python/gerador_dataset.py) com sobreposição intencional de classes para acurácia realista
+
+Análise exploratória e treinamento disponíveis no: [Notebook no Google Colab](agrorisk_colab.ipynb)
 
 ---
 
@@ -111,7 +116,7 @@ Os dados foram simulados com base em relações plausíveis observadas no contex
 - Tipo de pneu influencia diretamente a tração e estabilidade  
 - Temperatura influencia indiretamente a umidade do solo  
 
-A variável **ocorrencia_atolamento** representa o resultado final, sendo utilizada como variável alvo para um problema de **classificação de risco em IA supervisionada**.
+A variável **nivel_risco** representa o resultado final, sendo utilizada como variável alvo para um problema de **classificação multiclasse em IA supervisionada** (3 classes: BAIXO, MEDIO, ALTO).
 
 ---
 
@@ -206,60 +211,70 @@ flowchart TD
 
 ---
 
-## 6. Proposta do Modelo Preditivo
+## 6. Modelo Preditivo — Random Forest
 
-  O problema é tratado como uma **classificação binária**: prever se haverá ou não ocorrência de atolamento (`ocorrencia_atolamento = 0 ou 1`).
+  O problema é tratado como uma **classificação multiclasse**: prever o nível de risco de atolamento em três categorias (`nivel_risco`: BAIXO / MEDIO / ALTO).
 
-**Algoritmo baseline: Random Forest**
+**Algoritmo: Random Forest**
 
-  O Random Forest foi escolhido como ponto de partida por ser a opção mais defensável para este dataset. Ele lida bem com a mistura de variáveis numéricas e categóricas presente nos dados, é robusto a outliers e não exige tuning agressivo para entregar um baseline confiável. Além disso, oferece feature importance nativa — o que permite identificar quais variáveis mais contribuíram para cada score, entregando explicabilidade direta ao operador.
+  O Random Forest foi escolhido por ser a opção mais defensável para este dataset. Ele lida bem com a mistura de variáveis numéricas e categóricas, é robusto a outliers e oferece feature importance nativa — o que permite identificar quais variáveis mais contribuíram para cada score, entregando explicabilidade direta ao operador.
 
 **Entradas do modelo**
 
-Todas as variáveis do dataset após processamento: `chuva_72h`, `umidade_solo`, `temperatura`, `declividade`, `distancia_agua`, `peso_equipamento`, `hora_operacao`, `historico_atolamentos`, e as variáveis geradas pelo encoding de `tipo_solo` e `tipo_pneu`.
+11 variáveis após pré-processamento: `chuva_72h`, `umidade_solo`, `temperatura`, `declividade`, `distancia_agua`, `peso_equipamento`, `hora_operacao`, `historico_atolamentos`, `equipamento`, `tipo_solo` e `tipo_pneu` (últimas três com Label Encoding).
 
 **Saída do modelo**
 
-Probabilidade de ocorrência convertida em score de 0 a 100, com classificação em faixas: Baixo (0–30), Médio (31–70) e Alto (71–100).
+- Classificação: BAIXO / MEDIO / ALTO
+- Score de risco de 0 a 100 (ponderação das probabilidades por classe)
+- Recomendação textual para o operador
 
-**Métricas de avaliação previstas**
+**Resultados obtidos**
 
-  Precisão, Recall, F1-Score e AUC-ROC. O Recall receberá ênfase especial: um falso negativo — o modelo indicar baixo risco quando o risco é real — significa o equipamento atolar de fato, que é o custo mais alto do sistema.
+| Métrica | Valor |
+|---|---|
+| Acurácia no teste (80/20) | ~95% |
+| Média validação cruzada (5-fold) | ~89,6% |
+| Desvio padrão CV | ~3,5% |
+
+**Métricas de avaliação**
+
+Precision, Recall e F1-Score por classe. O Recall para ALTO recebe ênfase especial: um falso negativo — modelo indicar baixo risco quando o risco é real — representa o custo mais alto do sistema.
 
 **Explicabilidade**
 
-  O top 3 de fatores que mais contribuíram para o score será exibido ao operador (ex.: "Chuva 72h: 85mm | Solo argiloso | Distância até rio: 40m"), gerado via feature importance do modelo.
+Feature importance do Random Forest indica `distancia_agua`, `umidade_solo` e `chuva_72h` como as variáveis de maior impacto na classificação.
+
+**Evidências do treinamento**
+
+📂 [Gráficos gerados](./prints/evidencias.md) — matriz de confusão, importância das variáveis, mapa de correlação e distribuição de risco.
 
 **Alternativas para sprints futuras**
 
 Gradient Boosting / XGBoost como evolução do baseline, e Regressão Logística como modelo interpretável de comparação.
 
-> Nesta Sprint 1 nenhum modelo está treinado — esta seção representa a proposta de abordagem.
-
 ---
 
-## 7. Interface da Solução
+## 7. Dashboard — Interface da Solução
 
-O sistema contará com um dashboard que apresenta:
+O dashboard foi desenvolvido com **Streamlit** e possui três páginas:
 
-- Score de risco em tempo real
-- Indicadores visuais por cores
-- Alertas automáticos
-- Recomendações operacionais
+| Página | Público-alvo | Funcionalidade |
+|---|---|---|
+| **Previsão de Risco** | Operador | Entrada de dados + predição em tempo real com score, nível e recomendação |
+| **Visão Geral** | Gestor | Análise exploratória do dataset: distribuição de risco, correlações, filtros |
+| **Métricas do Modelo** | Analista | Matriz de confusão, importância de variáveis, acurácia, validação cruzada |
 
-**Exemplo de visualização (wireframe)**
+**Funcionalidades:**
+- Simulação de sensores IoT (umidade, temperatura, declividade, distância da água, chuva)
+- Preenchimento automático do formulário a partir dos dados do sensor
+- Score de risco de 0 a 100 com visualização colorida por nível
+- Recomendação textual para o operador
 
+**Executar localmente:**
+```bash
+python -m streamlit run dashboard/app.py
 ```
-|      AgroRisk AI Dashboard      |
-|---------------------------------|
-| RISCO: 82 (ALTO)                |
-| Clima: Chuva forte              |
-| Solo: Muito úmido               |
-| Operação: Colheita              |
-| Recomendação: NÃO OPERAR        |
-```
-
-  Esse exemplo ilustra como o usuário (operador ou gestor) visualizaria as informações e tomaria decisões com base nos alertas gerados pelo sistema.
 
 ---
 
@@ -272,22 +287,33 @@ O sistema contará com um dashboard que apresenta:
 
 ---
 
-## 9. Planejamento das Próximas Etapas
+## 9. Planejamento das Etapas
 
-#### Sprint 2
+#### Sprint 1 ✅ Concluída
 
-- Criação do dataset completo
-- Implementação inicial do modelo de IA
+- Definição do problema e personas
+- Proposta de arquitetura da solução
+- Estrutura inicial do repositório
 
-#### Sprint 3
+#### Sprint 2 ✅ Concluída
 
-- Desenvolvimento do dashboard
-- Integração dos dados
+- Criação do dataset padronizado (`data/dataset_agrorisk.csv`, 300 registros, 3 classes)
+- Treinamento do modelo Random Forest (acurácia ~95%, CV ~89,6%)
+- Integração com banco Oracle (200 registros simulados via `gerador_dados.py`)
+- Dashboard Streamlit com previsão em tempo real e simulação de sensores IoT
+- Scripts SQL para criação de tabelas e validação de dados
 
-#### Sprint Final
+#### Sprint 3 (planejada)
 
-- Protótipo funcional
-- Testes e validação
+- Integração real com API climática (Open-Meteo)
+- Persistência das predições no banco Oracle
+- Autenticação por perfil de usuário (operador / gestor / analista)
+
+#### Sprint Final (planejada)
+
+- Testes de campo com dados reais
+- Apresentação do protótipo funcional
+- Vídeo de demonstração
 
 ---
 
@@ -307,13 +333,115 @@ O sistema contará com um dashboard que apresenta:
 AgroRisk-AI/
 │
 ├── README.md
+├── agrorisk_colab.ipynb          ← Notebook para Google Colab
+│
 ├── data/
-└── video/
+│   ├── dataset_agrorisk.csv      ← Dataset principal (300 registros, 3 classes)
+│   └── risco_operacional_200_dados.csv  ← Dados históricos Oracle (Sprint 2)
+│
+├── models/                        ← Artefatos do modelo treinado
+│   ├── random_forest_agrorisk.pkl
+│   ├── label_encoders.pkl
+│   └── scaler.pkl
+│
+├── dashboard/
+│   └── app.py                    ← Dashboard Streamlit
+│
+├── python/
+│   ├── gerador_dataset.py        ← Geração do dataset padronizado
+│   ├── modelo_ml.py              ← Treinamento e avaliação do Random Forest
+│   └── gerador_dados.py          ← Inserção de dados no Oracle (Sprint 2)
+│
+├── sql/
+│   ├── create_tables.sql         ← Criação das tabelas Oracle
+│   └── consultas_validacao.sql   ← Queries de validação
+│
+└── prints/
+    ├── evidencias.md             ← Registro de evidências da Sprint
+    ├── matriz_confusao.png
+    ├── importancia_variaveis.png
+    ├── mapa_correlacao.png
+    └── distribuicao_risco.png
 ```
 
 ---
 
-## 12. Vídeo de Apresentação
+## 12. Como Rodar o Projeto
+
+### Pré-requisitos
+
+- **Python 3.9+** instalado — [download](https://www.python.org/downloads/)
+- **Git** para clonar o repositório — [download](https://git-scm.com/)
+
+### 1. Clone o repositório
+
+```bash
+git clone https://github.com/seu-usuario/AgroRisk-AI.git
+cd AgroRisk-AI
+```
+
+### 2. Instale as dependências
+
+```bash
+pip install streamlit scikit-learn pandas numpy matplotlib seaborn
+```
+
+### 3. Gere o dataset (opcional — já existe em `data/dataset_agrorisk.csv`)
+
+Se quiser regenerar o dataset do zero:
+
+```bash
+python python/gerador_dataset.py
+```
+
+Isso cria `data/dataset_agrorisk.csv` com 300 registros balanceados entre as 3 classes.
+
+### 4. Treine o modelo (opcional — artefatos já estão em `models/`)
+
+Se quiser retreinar o modelo do zero:
+
+```bash
+python python/modelo_ml.py
+```
+
+Isso executa o pipeline completo e gera:
+- `models/random_forest_agrorisk.pkl` — modelo treinado
+- `models/label_encoders.pkl` — encoders das variáveis categóricas
+- `models/scaler.pkl` — normalizador das features
+- `prints/matriz_confusao.png` — matriz de confusão
+- `prints/importancia_variaveis.png` — importância das variáveis
+- `prints/mapa_correlacao.png` — correlação entre variáveis
+- `prints/distribuicao_risco.png` — distribuição do risco no dataset
+
+### 5. Inicie o dashboard
+
+```bash
+python -m streamlit run dashboard/app.py
+```
+
+Acesse em: **http://localhost:8501**
+
+### 6. (Alternativa) Abrir no Google Colab
+
+Faça upload do arquivo `agrorisk_colab.ipynb` no [Google Colab](https://colab.research.google.com/) e execute célula por célula. Não é necessário instalar nada localmente.
+
+---
+
+### Fluxo resumido
+
+```
+git clone → pip install → python modelo_ml.py → streamlit run dashboard/app.py
+```
+
+| Etapa | O que faz | Obrigatório? |
+|---|---|---|
+| `gerador_dataset.py` | Gera o CSV com 300 registros | Não (CSV já existe) |
+| `modelo_ml.py` | Treina o Random Forest e salva os artefatos | Não (modelos já existem) |
+| `streamlit run dashboard/app.py` | Sobe o dashboard na porta 8501 | Sim |
+
+---
+
+## 13. Vídeo de Apresentação
 
 Link do vídeo: https://youtu.be/g8HmcF3Iu34?si=ojcyaJTjPhzfP3SI
 
@@ -328,9 +456,9 @@ A solução contribui para a redução de prejuízos, aumento da eficiência ope
 ----------
 
 
-# 13. Sprint 2
+# 14. Sprint 2
 
-## 13.1 Integração e Persistência de Dados
+## 14.1 Integração e Persistência de Dados
 
 Nesta etapa foi implementada a camada de persistência de dados do projeto AgroRisk AI utilizando Oracle SQL Developer e Python.
 
@@ -342,7 +470,7 @@ Sensores/Simulação → Python → Oracle SQL → Persistência dos Dados → F
 
 ---
 
-## 13.2 Estrutura do Banco de Dados
+## 14.2 Estrutura do Banco de Dados
 
 Foram criadas tabelas responsáveis pela organização das informações operacionais e armazenamento dos registros simulados.
 
@@ -356,7 +484,7 @@ Foram criadas tabelas responsáveis pela organização das informações operaci
 
 ---
 
-## 13.3 Modelagem das Informações
+## 14.3 Modelagem das Informações
 
 A tabela principal foi estruturada para armazenar variáveis relacionadas às condições operacionais agrícolas.
 
@@ -377,7 +505,7 @@ A tabela principal foi estruturada para armazenar variáveis relacionadas às co
 
 ---
 
-## 13.4 Simulação e Inserção dos Dados
+## 14.4 Simulação e Inserção dos Dados
 
 Foi desenvolvido um processo de geração de dados simulados utilizando Python.
 
@@ -393,7 +521,7 @@ Ao final da simulação, foram inseridos mais de 200 registros no banco de dados
 
 ---
 
-## 13.5 Validação dos Dados
+## 14.5 Validação dos Dados
 
 Após a inserção dos registros, os dados foram validados para garantir coerência entre as variáveis e o nível de risco atribuído.
 
@@ -409,7 +537,7 @@ A validação confirmou consistência entre os dados simulados e os cenários op
 
 ---
 
-## 13.6 Scripts SQL
+## 14.6 Scripts SQL
 
 Os scripts SQL utilizados na criação das tabelas e inserção dos dados estão disponíveis na pasta abaixo:
 
@@ -419,64 +547,70 @@ Os scripts SQL utilizados na criação das tabelas e inserção dos dados estão
 
 | Arquivo | Finalidade |
 |---|---|
-| `create_tables.sql` | Criação das tabelas |
-| `inserts_dados.sql` | Inserção dos registros simulados |
-| `consultas.sql` | Queries de validação e análise |
+| `create_tables.sql` | Criação das tabelas Oracle |
+| `consultas_validacao.sql` | Queries de validação e análise dos dados |
 
 ---
 
-## 13.7 Scripts Python
+## 14.7 Scripts Python
 
-Os códigos Python utilizados para geração e organização dos dados simulados estão disponíveis na pasta:
+Os scripts Python do projeto estão disponíveis na pasta:
 
-📂 [Scripts Python](./python/gerador_dados.py)
+📂 [Scripts Python](./python)
 
 ### Arquivos disponíveis
 
 | Arquivo | Finalidade |
 |---|---|
-| `gerador_dados.py` | Geração dos dados simulados |
+| `gerador_dados.py` | Geração e inserção de dados simulados no Oracle (Sprint 2) |
+| `gerador_dataset.py` | Geração do dataset padronizado para treinamento do modelo ML |
+| `modelo_ml.py` | Treinamento, avaliação e persistência do modelo Random Forest |
 
 
 ---
 
-## 13.8 Dataset CSV
+## 14.8 Datasets CSV
 
-O dataset gerado para validação e persistência também foi disponibilizado em formato CSV.
+Os datasets do projeto estão disponíveis em formato CSV.
 
-📂 [Dataset CSV](./data/risco_operacional_200_dados.cvs)
+📂 [Datasets](./data)
 
-### Arquivo disponível
+### Arquivos disponíveis
 
 | Arquivo | Descrição |
 |---|---|
-| `risco_operacional_200_dados.cvs` | Base simulada com os registros operacionais |
+| `dataset_agrorisk.csv` | Dataset principal: 300 registros, 3 classes (BAIXO/MEDIO/ALTO), usado para treinar o modelo ML |
+| `risco_operacional_200_dados.csv` | Base simulada com 200 registros operacionais inseridos no Oracle durante a Sprint 2 |
 
 ---
 
-## 13.9 Evidências da Sprint
+## 14.9 Evidências da Sprint
 
-As capturas de tela da execução do projeto foram organizadas na pasta:
+As evidências da Sprint 2 foram organizadas na pasta:
 
-📂 [Evidências da Sprint](./prints/evidencias.md)
+📂 [Evidências](./prints/evidencias.md)
 
-### Evidências incluídas
+### Evidências do Banco de Dados Oracle
 
- 1 - Tabelas Criadas
-Print demonstrando a criação das tabelas `SENSORES_OPERACAO`, `RISCO_OPERACIONAL` e `ALERTAS` no Oracle SQL Developer.
+| # | Evidência |
+|---|---|
+| 1 | Criação das tabelas `SENSORES_OPERACAO`, `RISCO_OPERACIONAL` e `ALERTAS` no Oracle SQL Developer |
+| 2 | Execução dos inserts SQL com 200 registros simulados |
+| 3 | Consultas `SELECT` na tabela `SENSORES_OPERACAO` — visualização dos dados armazenados |
+| 4 | Validação dos níveis de risco (BAIXO, MEDIO, ALTO) nos dados persistidos |
 
- 2 - 200 Dados Inseridos
-Print mostrando a execução dos inserts SQL e a persistência dos aproximadamente 200 registros simulados no banco de dados.
+### Evidências do Modelo de Machine Learning
 
- 3 - Visualização dos Dados
-Print exibindo consultas `SELECT` realizadas na tabela `RISCO_OPERACIONAL`, permitindo visualizar os registros armazenados.
-
- 4 - Validação dos Riscos
-Print demonstrando a validação dos níveis de risco (`BAIXO`, `MEDIO` e `ALTO`) presentes nos dados persistidos.
+| # | Evidência |
+|---|---|
+| 5 | Matriz de confusão — acurácia de ~95% no conjunto de teste |
+| 6 | Importância das variáveis — `distancia_agua`, `umidade_solo` e `chuva_72h` são as mais relevantes |
+| 7 | Mapa de correlação entre variáveis numéricas do dataset |
+| 8 | Distribuição do risco por classe e por tipo de solo |
 
 ---
 
-## 13.10 Consultas SQL Realizadas
+## 14.10 Consultas SQL Realizadas
 
 Foram executadas consultas para validação da persistência e organização dos dados.
 

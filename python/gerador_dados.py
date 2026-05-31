@@ -16,9 +16,9 @@ print("Conectado ao Oracle!")
 # LISTAS AUXILIARES
 
 tipos_pneu = [
-    "radial",
+    "padrao",
     "esteira",
-    "agricola"
+    "alta_flutuacao"
 ]
 
 equipamentos = [
