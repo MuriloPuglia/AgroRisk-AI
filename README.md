@@ -11,17 +11,17 @@
 ## Grupo AgroRisk
 
 ## 👨‍🎓 Integrantes:
-- <a href="https://www.linkedin.com/">Nome do Integrante 1</a>
-- <a href="https://www.linkedin.com/">Nome do Integrante 2</a>
-- <a href="https://www.linkedin.com/">Nome do Integrante 3</a>
-- <a href="https://www.linkedin.com/">Nome do Integrante 4</a>
-- <a href="https://www.linkedin.com/">Nome do Integrante 5</a>
+- Danilo Lopes Almeida — RM573041
+- Ana Beatriz Grião Mariano — RM570058
+- Murilo Puglia Nunes — RM568778
+- Rodnei Reis — RM57287
+- Miryam Marcele Defanti Araújo — RM573988
 
 ## 👩‍🏫 Professores:
 ### Tutor(a)
-- <a href="https://www.linkedin.com/in/nicollycrs">Nicolly de Souza</a>
+- Nicolly de Souza
 ### Coordenador(a)
-- <a href="https://www.linkedin.com/">Nome do Coordenador</a>
+- Nome do Coordenador
 
 ---
 
