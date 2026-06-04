@@ -489,7 +489,7 @@ O dashboard foi desenvolvido com **Streamlit** e possui três páginas:
 
 **Sprint 1:** https://youtu.be/g8HmcF3Iu34?si=ojcyaJTjPhzfP3SI
 
-**Sprint 2:** *em breve*
+**Sprint 2:** https://youtu.be/I5GuqOxoBCY
 
 ---
 
