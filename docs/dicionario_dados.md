@@ -82,64 +82,78 @@ Armazena os resultados das análises de risco realizadas pelo sistema.
 SENSORES_OPERACAO.ID
           |
           +---- RISCO_OPERACIONAL.ID_OPERACAO
+```
 
 A Foreign Key utilizada é:
 
-FK_RISCO_OPERACAO
+`FK_RISCO_OPERACAO`
 
 Esse relacionamento permite identificar exatamente qual operação originou determinado score.
 
-Índices
+### Índices
 
 Foram criados índices para consultas por:
 
-equipamento;
-score de risco;
-classificação;
-ID da operação.
-4. Tabela ALERTAS
-Objetivo
+- equipamento;
+- score de risco;
+- classificação;
+- ID da operação.
+
+---
+
+## 4. Tabela `ALERTAS`
+
+### Objetivo
 
 Armazena alertas relacionados às operações agrícolas e aos riscos identificados.
 
-Campo	Tipo	Descrição
-ID	NUMBER	Identificador único do alerta. Chave primária.
-EQUIPAMENTO	VARCHAR2(100)	Equipamento relacionado ao alerta.
-NIVEL_ALERTA	VARCHAR2(20)	Nível do alerta: BAIXO, MODERADO ou CRITICO.
-MENSAGEM	VARCHAR2(300)	Descrição ou orientação associada ao alerta.
-DATA_ALERTA	TIMESTAMP	Data e horário da geração do alerta.
-ID_OPERACAO	NUMBER	Identificador da operação relacionada ao alerta. Foreign Key para SENSORES_OPERACAO(ID).
-Regras de Integridade
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `ID` | NUMBER | Identificador único do alerta. Chave primária. |
+| `EQUIPAMENTO` | VARCHAR2(100) | Equipamento relacionado ao alerta. |
+| `NIVEL_ALERTA` | VARCHAR2(20) | Nível do alerta: BAIXO, MODERADO ou CRITICO. |
+| `MENSAGEM` | VARCHAR2(300) | Descrição ou orientação associada ao alerta. |
+| `DATA_ALERTA` | TIMESTAMP | Data e horário da geração do alerta. |
+| `ID_OPERACAO` | NUMBER | Identificador da operação relacionada ao alerta. Foreign Key para `SENSORES_OPERACAO(ID)`. |
+
+### Regras de Integridade
 
 O nível do alerta deve ser:
 
-BAIXO;
-MODERADO;
-CRITICO.
+- `BAIXO`;
+- `MODERADO`;
+- `CRITICO`.
 
-Quando ID_OPERACAO estiver preenchido, deve existir uma operação correspondente na tabela SENSORES_OPERACAO.
+Quando `ID_OPERACAO` estiver preenchido, deve existir uma operação correspondente na tabela `SENSORES_OPERACAO`.
 
-Relacionamento
+### Relacionamento
+
+```text
 SENSORES_OPERACAO.ID
           |
           +---- ALERTAS.ID_OPERACAO
+```
 
 A Foreign Key utilizada é:
 
-FK_ALERTA_OPERACAO
+`FK_ALERTA_OPERACAO`
 
-Índices
+### Índices
 
 Foram criados índices para consultas por:
 
-equipamento;
-nível do alerta;
-data do alerta;
-ID da operação.
-5. Relacionamentos entre as Tabelas
+- equipamento;
+- nível do alerta;
+- data do alerta;
+- ID da operação.
+
+---
+
+## 5. Relacionamentos entre as Tabelas
 
 A estrutura implementada permite rastrear os resultados desde a coleta dos dados até a geração do risco e do alerta.
 
+```text
                      SENSORES_OPERACAO
                      -----------------
                            ID
@@ -153,113 +167,131 @@ A estrutura implementada permite rastrear os resultados desde a coleta dos dados
        SCORE_RISCO                    NIVEL_ALERTA
        CLASSIFICACAO                  MENSAGEM
        RECOMENDACAO
+```
 
 Assim, uma operação pode possuir resultados de risco e alertas vinculados ao seu identificador.
 
-6. Integridade Histórica
+---
 
-Durante a Sprint 3 foi implementada a coluna ID_OPERACAO nas tabelas RISCO_OPERACIONAL e ALERTAS.
+## 6. Integridade Histórica
+
+Durante a Sprint 3 foi implementada a coluna `ID_OPERACAO` nas tabelas `RISCO_OPERACIONAL` e `ALERTAS`.
 
 Essa alteração permite rastrear a origem dos resultados gerados pelo sistema.
 
-Registros antigos, criados antes dessa implementação, podem possuir ID_OPERACAO nulo. Esses registros são tratados como dados legados e permanecem preservados para não alterar artificialmente o histórico.
+Registros antigos, criados antes dessa implementação, podem possuir `ID_OPERACAO` nulo. Esses registros são tratados como dados legados e permanecem preservados para não alterar artificialmente o histórico.
 
 Para os novos registros, as Foreign Keys garantem que um score ou alerta não possa apontar para uma operação inexistente.
 
-7. Objetos de Banco Implementados
+---
+
+## 7. Objetos de Banco Implementados
 
 Além das tabelas, a camada de Engenharia de Dados possui os seguintes objetos.
 
-Constraints
+### Constraints
 
 Responsáveis por impedir a entrada de valores fora das regras estabelecidas.
 
-Índices
+### Índices
 
 Responsáveis por otimizar consultas realizadas com frequência.
 
-Foreign Keys
+### Foreign Keys
 
 Responsáveis pela integridade referencial entre operações, riscos e alertas.
 
-Procedures
-SP_INSERIR_OPERACAO
-SP_INSERIR_RISCO
-SP_INSERIR_ALERTA
+### Procedures
+
+- `SP_INSERIR_OPERACAO`
+- `SP_INSERIR_RISCO`
+- `SP_INSERIR_ALERTA`
 
 As procedures são responsáveis pelas operações recorrentes de persistência no banco.
 
-Functions
-FN_SCORE_MEDIO_EQUIPAMENTO
-FN_CONTAR_ALTO_RISCO
-FN_TAXA_RISCO_ALTO
-FN_ULTIMO_SCORE_EQUIPAMENTO
-FN_VALIDAR_OPERACAO
+### Functions
+
+- `FN_SCORE_MEDIO_EQUIPAMENTO`
+- `FN_CONTAR_ALTO_RISCO`
+- `FN_TAXA_RISCO_ALTO`
+- `FN_ULTIMO_SCORE_EQUIPAMENTO`
+- `FN_VALIDAR_OPERACAO`
 
 As funções são utilizadas para cálculos e consultas reutilizáveis.
 
-Views
-VW_ALERTAS_CRITICOS
-VW_DASHBOARD_RISCO
-VW_RESUMO_SENSORES
-VW_RISCO_EQUIPAMENTOS
-VW_ULTIMO_RISCO_EQUIPAMENTO
+### Views
+
+- `VW_ALERTAS_CRITICOS`
+- `VW_DASHBOARD_RISCO`
+- `VW_RESUMO_SENSORES`
+- `VW_RISCO_EQUIPAMENTOS`
+- `VW_ULTIMO_RISCO_EQUIPAMENTO`
 
 As views fornecem informações já estruturadas para análises, relatórios e consumo pelo dashboard.
 
-8. Pipelines de Dados
+---
+
+## 8. Pipelines de Dados
 
 A camada de Engenharia de Dados possui três pipelines em Python.
 
-etl_validacao.py
+### `etl_validacao.py`
 
 Responsável por verificar a qualidade dos dados armazenados.
 
 O pipeline verifica:
 
-sensores com valores inválidos;
-scores fora do intervalo permitido;
-classificações inválidas;
-níveis de alerta inválidos;
-registros com dados obrigatórios nulos.
-etl_agregacao.py
+- sensores com valores inválidos;
+- scores fora do intervalo permitido;
+- classificações inválidas;
+- níveis de alerta inválidos;
+- registros com dados obrigatórios nulos.
+
+### `etl_agregacao.py`
 
 Responsável por consolidar os dados de risco para análises e relatórios.
 
 O pipeline calcula:
 
-quantidade total de análises;
-score médio;
-menor score;
-maior score;
-total de registros de alto risco;
-resumo por equipamento;
-distribuição por classificação.
-etl_auditoria.py
+- quantidade total de análises;
+- score médio;
+- menor score;
+- maior score;
+- total de registros de alto risco;
+- resumo por equipamento;
+- distribuição por classificação.
+
+### `etl_auditoria.py`
 
 Responsável por verificar a integridade histórica e referencial dos registros.
 
 O pipeline verifica:
 
-quantidade de operações armazenadas;
-quantidade de scores;
-quantidade de alertas;
-registros antigos sem ID_OPERACAO;
-riscos órfãos;
-alertas órfãos;
-registros com datas nulas.
+- quantidade de operações armazenadas;
+- quantidade de scores;
+- quantidade de alertas;
+- registros antigos sem `ID_OPERACAO`;
+- riscos órfãos;
+- alertas órfãos;
+- registros com datas nulas.
 
 Os testes realizados apresentaram:
 
+```text
 Riscos orfaos: 0
 Alertas orfaos: 0
 Registros com data nula: 0
 STATUS: OK
 Integridade historica validada.
-9. Integração com as Demais Camadas
+```
+
+---
+
+## 9. Integração com as Demais Camadas
 
 O fluxo previsto é:
 
+```text
 Fontes de Dados
       |
       v
@@ -281,25 +313,28 @@ RISCO_OPERACIONAL       ALERTAS
       |
       v
 Dashboard
+```
 
 A Engenharia de Dados fornece ao Backend estruturas de persistência, integridade e consulta.
 
 O Backend é responsável por orquestrar o fluxo entre entrada de dados, banco e modelo preditivo.
 
-10. Considerações Finais
+---
+
+## 10. Considerações Finais
 
 A camada de Engenharia de Dados da Sprint 3 foi estruturada para oferecer:
 
-persistência dos dados;
-validação de integridade;
-integridade referencial;
-rastreabilidade histórica;
-consultas otimizadas;
-procedures reutilizáveis;
-functions reutilizáveis;
-views analíticas;
-pipelines de validação;
-pipelines de agregação;
-pipelines de auditoria.
+- persistência dos dados;
+- validação de integridade;
+- integridade referencial;
+- rastreabilidade histórica;
+- consultas otimizadas;
+- procedures reutilizáveis;
+- functions reutilizáveis;
+- views analíticas;
+- pipelines de validação;
+- pipelines de agregação;
+- pipelines de auditoria.
 
 A estrutura implementada prepara o banco Oracle para integração com o Backend, o modelo preditivo e o dashboard do AgroRisk AI.
