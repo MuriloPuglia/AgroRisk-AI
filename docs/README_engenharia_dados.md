@@ -32,6 +32,26 @@ docs/
 
 ---
 
+## Observação sobre arquivos anteriores
+
+Os arquivos abaixo já faziam parte do projeto em etapas anteriores:
+
+- `sql/create_tables.sql`
+- `sql/inserts_dados.sql`
+- `sql/consultas_validacao.sql`
+
+Eles foram mantidos no repositório para preservar o histórico do projeto.
+
+Os arquivos numerados de `01` a `06` correspondem às implementações e evoluções realizadas na camada de Engenharia de Dados durante a Sprint 3.
+
+A estrutura efetivamente utilizada e validada na Sprint 3 está documentada em:
+
+- `docs/dicionario_dados.md`
+- `docs/modelo_relacional.md`
+- `docs/queries_uso_comum.md`
+
+---
+
 ## Banco de Dados
 
 O projeto utiliza Oracle Database e possui três tabelas principais:
