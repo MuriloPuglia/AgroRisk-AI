@@ -82,7 +82,7 @@ ORACLE_PASSWORD
 ORACLE_DSN
 ```
 
-Nenhuma senha deve ser armazenada diretamente no código.
+Nenhuma senha foi armazenada diretamente no código.
 
 ---
 
