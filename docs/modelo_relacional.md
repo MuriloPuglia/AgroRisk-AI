@@ -226,25 +226,19 @@ A utilização de `ID_OPERACAO` foi adicionada durante a Sprint 3 para melhorar 
 
 Antes dessa implementação, os registros eram associados principalmente pelo nome do equipamento.
 
-Exemplo:
-
-```text
-TESTE_PROCEDURE
-```
-
-Esse tipo de relação não era suficiente para identificar com precisão qual leitura havia originado cada resultado.
+Esse tipo de associação não era suficiente para identificar com precisão qual operação havia originado cada resultado, pois um mesmo equipamento pode possuir várias operações registradas.
 
 Com `ID_OPERACAO`, o fluxo passa a ser:
 
 ```text
 SENSORES_OPERACAO
-ID = 621
+ID = 100
         |
         +-----------------------+
         |                       |
         v                       v
 RISCO_OPERACIONAL            ALERTAS
-ID_OPERACAO = 621            ID_OPERACAO = 621
+ID_OPERACAO = 100            ID_OPERACAO = 100
 ```
 
 Dessa forma, é possível rastrear os dados desde a operação original até os resultados gerados posteriormente.
