@@ -3,6 +3,9 @@
 # Ambiente virtual
 .venv/
 
+# Variáveis de ambiente e credenciais
+.env
+
 # Arquivos gerados pelo Python
 __pycache__/
 *.pyc

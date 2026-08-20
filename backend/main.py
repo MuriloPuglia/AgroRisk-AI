@@ -1,8 +1,9 @@
 from fastapi import FastAPI, HTTPException
 
 from backend.models.request import OperacaoAgricolaRequest
-from backend.models.response import PrevisaoRisco
+from backend.models.response import OperacaoResponse
 from backend.services.predicao import ServicoPredicao
+from backend.services.persistencia import ServicoPersistencia
 
 
 app = FastAPI(
@@ -13,6 +14,7 @@ app = FastAPI(
 
 
 servico_predicao = ServicoPredicao()
+servico_persistencia = ServicoPersistencia()
 
 
 @app.get("/")
@@ -31,10 +33,28 @@ def health():
     }
 
 
-@app.post("/risco", response_model=PrevisaoRisco)
+@app.post("/risco", response_model=OperacaoResponse)
 def prever_risco(entrada: OperacaoAgricolaRequest):
     try:
-        return servico_predicao.prever(entrada)
+        # 1. Executa a previsão de risco
+        previsao = servico_predicao.prever(entrada)
+
+        # 2. Persiste a operação e o alerta no Oracle
+        operacao_id = servico_persistencia.salvar_operacao(
+            entrada,
+            previsao,
+        )
+
+        # 3. Retorna a resposta completa
+        return OperacaoResponse(
+            success=True,
+            operacao_id=operacao_id,
+            previsao=previsao,
+            metadata={
+                "fonte_dados": entrada.fonte_dados,
+                "equipamento": entrada.equipamento,
+            },
+        )
 
     except Exception as erro:
         raise HTTPException(
