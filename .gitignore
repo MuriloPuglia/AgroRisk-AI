@@ -1,1 +1,49 @@
+# ─── Python ────────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# ─── Ambientes virtuais ────────────────────────────────────────────────────────
+.venv/
+venv/
+env/
+ENV/
+
+# ─── Testes e cobertura ────────────────────────────────────────────────────────
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+
+# ─── Notebooks ─────────────────────────────────────────────────────────────────
+.ipynb_checkpoints/
+
+# ─── Segredos e configuração local ─────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ─── Logs e artefatos de execução ──────────────────────────────────────────────
+*.log
+logs/
+.cache/
+
+# ─── Editores e SO ─────────────────────────────────────────────────────────────
 .obsidian
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
