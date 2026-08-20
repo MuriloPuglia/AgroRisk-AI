@@ -1,0 +1,28 @@
+# Fontes de dados da camada de integração (Sprint 3).
+# Open-Meteo é a API climática do MVP. INMET existe como cliente
+# opcional — a API pública é instável e não devolve chuva 72h no
+# formato do modelo.
+
+open_meteo:
+  habilitado: true
+  base_url: https://api.open-meteo.com/v1
+  geocoding_url: https://geocoding-api.open-meteo.com/v1
+  timeout: 15
+  max_retries: 3
+  cache_ttl_minutes: 30
+
+inmet:
+  habilitado: false
+  base_url: https://apitempo.inmet.gov.br
+  timeout: 15
+  max_retries: 2
+  cache_ttl_minutes: 60
+
+cache:
+  ttl_minutes: 30
+
+gleba_padrao:
+  cidade: Campinas
+  estado: SP
+  latitude: -22.9099
+  longitude: -47.0626

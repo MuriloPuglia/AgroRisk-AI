@@ -10,14 +10,13 @@ Páginas:
   3. Métricas do Modelo  — validação estatística do Random Forest
 
 Executar com:
-  streamlit run dashboard/app.py
+  python -m streamlit run dashboard/app.py
 """
 
 import os
 import pickle
-import random
+import sys
 import warnings
-from datetime import datetime
 warnings.filterwarnings("ignore")
 
 import numpy as np
@@ -42,6 +41,13 @@ MODEL_PATH = os.path.join(ROOT, "models", "random_forest_agrorisk.pkl")
 ENC_PATH   = os.path.join(ROOT, "models", "label_encoders.pkl")
 SCL_PATH   = os.path.join(ROOT, "models", "scaler.pkl")
 
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+from integracao.contrato import CIDADES_GLEBA, COORDENADAS_PADRAO, resolver_gleba
+from integracao.coletor import ColetorFontes
+from integracao.simuladores.iot_sensores import simular_leitura_iot
+
 # ─── Constantes ────────────────────────────────────────────────────────────────
 
 CORES  = {"ALTO": "#e74c3c", "MEDIO": "#f39c12", "BAIXO": "#27ae60"}
@@ -52,25 +58,6 @@ FEATURES = [
     "temperatura", "tipo_solo", "tipo_pneu", "peso_equipamento",
     "hora_operacao", "historico_atolamentos", "equipamento"
 ]
-
-# ─── Simulação IoT ─────────────────────────────────────────────────────────────
-
-def simular_leitura_iot(cenario: str = "aleatorio") -> dict:
-    random.seed()
-    if cenario == "critico":
-        u, t, c, d, dec = random.randint(80,98), random.randint(24,29), random.randint(75,100), random.randint(10,90),  random.randint(12,19)
-    elif cenario == "moderado":
-        u, t, c, d, dec = random.randint(45,72), random.randint(27,33), random.randint(38,70), random.randint(100,320), random.randint(5,11)
-    elif cenario == "seguro":
-        u, t, c, d, dec = random.randint(10,38), random.randint(29,36), random.randint(0,35),  random.randint(400,950), random.randint(0,4)
-    else:
-        u, t, c, d, dec = random.randint(10,98), random.randint(24,36), random.randint(0,100), random.randint(10,950),  random.randint(0,19)
-    return {
-        "umidade_solo": u, "temperatura": t, "chuva_72h": c,
-        "distancia_agua": d, "declividade": dec,
-        "timestamp": datetime.now().strftime("%d/%m/%Y %H:%M:%S"),
-        "cenario": cenario,
-    }
 
 # ─── Recursos (cacheados) ──────────────────────────────────────────────────────
 
@@ -217,14 +204,20 @@ if pagina == "Previsão de Risco":
     # ── Painel IoT ─────────────────────────────────────────────────────────────
     st.markdown('<p class="section-title">Sensores IoT</p>', unsafe_allow_html=True)
 
-    iot_col1, iot_col2, iot_col3 = st.columns([3, 2, 1])
+    iot_col1, iot_col2, iot_col3, iot_col4, iot_col5 = st.columns([1.8, 1.6, 1.4, 1.1, 1.2])
     with iot_col1:
         st.markdown(
-            "Simule a leitura automática dos sensores de campo. "
-            "Os campos marcados com **IoT**, **API** e **GPS** "
-            "serão preenchidos automaticamente no formulário."
+            "Escolha a **cidade da gleba** e busque o clima real na Open-Meteo, "
+            "ou simule os sensores de campo."
         )
     with iot_col2:
+        gleba_label = st.selectbox(
+            "Cidade",
+            [item["label"] for item in CIDADES_GLEBA],
+            label_visibility="collapsed",
+        )
+        gleba = resolver_gleba(gleba_label)
+    with iot_col3:
         cenario_iot = st.selectbox(
             "Cenário",
             ["aleatorio", "critico", "moderado", "seguro"],
@@ -236,11 +229,48 @@ if pagina == "Previsão de Risco":
             }[x],
             label_visibility="collapsed",
         )
-    with iot_col3:
+    with iot_col4:
         if st.button("Ler sensores", type="secondary", use_container_width=True):
             st.session_state["iot"] = simular_leitura_iot(cenario_iot)
+            st.session_state["clima_meta"] = {
+                "origem_clima": "simulador",
+                "cidade_ref": gleba["cidade"],
+                "estado_ref": gleba["estado"],
+                "latitude": gleba["latitude"],
+                "longitude": gleba["longitude"],
+            }
+    with iot_col5:
+        if st.button("Clima real", type="primary", use_container_width=True):
+            with st.spinner(f"Buscando previsão em {gleba['label']}..."):
+                coleta = ColetorFontes().coletar(
+                    cenario=cenario_iot,
+                    usar_clima_real=True,
+                    cidade=gleba["cidade"],
+                    estado=gleba["estado"],
+                    latitude=gleba["latitude"],
+                    longitude=gleba["longitude"],
+                )
+            iot_payload = dict(coleta.operacao)
+            iot_payload["timestamp"] = coleta.metadata.get("timestamp")
+            iot_payload["latitude"] = coleta.metadata.get("latitude")
+            iot_payload["longitude"] = coleta.metadata.get("longitude")
+            st.session_state["iot"] = iot_payload
+            st.session_state["clima_meta"] = coleta.metadata
+            st.session_state["clima_avisos"] = coleta.validacao.avisos
+            if coleta.metadata.get("origem_clima") == "open-meteo":
+                st.success(
+                    f"Previsão de {gleba['label']}: "
+                    f"{coleta.operacao['temperatura']}°C, "
+                    f"chuva 72h {coleta.operacao['chuva_72h']} mm."
+                )
+            else:
+                st.warning("Open-Meteo indisponível. Usando simulador (fallback).")
 
     iot = st.session_state.get("iot", None)
+    clima_meta = st.session_state.get("clima_meta") or {}
+    clima_real = clima_meta.get("origem_clima") == "open-meteo"
+    fonte_clima = "API" if clima_real else "IoT"
+
     if iot:
         st.markdown("<br>", unsafe_allow_html=True)
         ic1, ic2, ic3, ic4, ic5 = st.columns(5)
@@ -267,11 +297,27 @@ if pagina == "Previsão de Risco":
             """, unsafe_allow_html=True)
 
         sensor_card(ic1, "Umidade do solo",  iot["umidade_solo"],   "%",  "IoT")
-        sensor_card(ic2, "Temperatura",       iot["temperatura"],    "°C", "IoT")
-        sensor_card(ic3, "Chuva 72h",         iot["chuva_72h"],      "mm", "API")
+        sensor_card(ic2, "Temperatura",       iot["temperatura"],    "°C", fonte_clima)
+        sensor_card(ic3, "Chuva 72h",         iot["chuva_72h"],      "mm", fonte_clima)
         sensor_card(ic4, "Dist. da água",     iot["distancia_agua"], "m",  "GPS")
         sensor_card(ic5, "Declividade",       iot["declividade"],    "°",  "IoT")
-        st.markdown(f"<p style='margin-top:16px; font-size:0.72rem; color:#4b5563; font-style:italic;'>Última leitura: {iot['timestamp']}</p>", unsafe_allow_html=True)
+
+        origem = "Open-Meteo (clima real)" if clima_real else "simulador IoT"
+        cidade = clima_meta.get("cidade_ref", COORDENADAS_PADRAO["cidade"])
+        estado = clima_meta.get("estado_ref", COORDENADAS_PADRAO["estado"])
+        ts_clima = clima_meta.get("timestamp_clima") or iot.get("timestamp")
+        st.caption(
+            f"Origem: **{origem}** · {cidade}/{estado} · "
+            f"chuva 72h {iot['chuva_72h']} mm · {iot['temperatura']}°C · "
+            f"leitura {ts_clima}"
+        )
+        if clima_real and clima_meta.get("umidade_relativa") is not None:
+            st.caption(
+                f"Umidade relativa do ar (Open-Meteo, não entra no modelo): "
+                f"{clima_meta['umidade_relativa']}%"
+            )
+        for aviso in st.session_state.get("clima_avisos") or []:
+            st.warning(aviso)
 
     st.divider()
 
@@ -281,6 +327,14 @@ if pagina == "Previsão de Risco":
     with col_form:
         st.markdown('<p class="section-title">Dados da operação</p>', unsafe_allow_html=True)
         iot = st.session_state.get("iot", {})
+        clima_real = (st.session_state.get("clima_meta") or {}).get("origem_clima") == "open-meteo"
+
+        def _slider(valor, minimo, maximo, padrao):
+            try:
+                numero = int(float(valor))
+            except (TypeError, ValueError):
+                return padrao
+            return max(minimo, min(maximo, numero))
 
         with st.form("form_predicao"):
 
@@ -302,19 +356,19 @@ if pagina == "Previsão de Risco":
             st.markdown("<span style='font-size:0.68rem; font-weight:600; text-transform:uppercase; letter-spacing:0.8px; color:#9ca3af;'>Fatores ambientais</span>", unsafe_allow_html=True)
             c1, c2, c3 = st.columns(3)
             with c1:
-                chuva   = st.slider("Chuva 72h (mm) — API",    0, 100, int(iot.get("chuva_72h",    50)))
+                chuva   = st.slider("Chuva 72h (mm)",    0, 100, _slider(iot.get("chuva_72h"), 0, 100, 50))
             with c2:
-                umidade = st.slider("Umidade do solo (%) — IoT", 0, 100, int(iot.get("umidade_solo", 55)))
+                umidade = st.slider("Umidade do solo (%)", 0, 100, _slider(iot.get("umidade_solo"), 0, 100, 55))
             with c3:
-                dist_agua = st.slider("Dist. da água (m) — GPS", 5, 1000, int(iot.get("distancia_agua", 200)))
+                dist_agua = st.slider("Dist. da água (m)", 5, 1000, _slider(iot.get("distancia_agua"), 5, 1000, 200))
 
             # ── Linha 3: sliders de terreno e operação ───────────────────────
             st.markdown("<span style='font-size:0.68rem; font-weight:600; text-transform:uppercase; letter-spacing:0.8px; color:#9ca3af;'>Terreno e operação</span>", unsafe_allow_html=True)
             c4, c5, c6, c7 = st.columns(4)
             with c4:
-                decliv      = st.slider("Declividade (°) — IoT",  0,  20, int(iot.get("declividade",  8)))
+                decliv      = st.slider("Declividade (°)",  0,  20, _slider(iot.get("declividade"), 0, 20, 8))
             with c5:
-                temperatura = st.slider("Temperatura (°C) — IoT", 22,  36, int(iot.get("temperatura", 29)))
+                temperatura = st.slider("Temperatura (°C)", 10,  45, _slider(iot.get("temperatura"), 10, 45, 29))
             with c6:
                 hora        = st.slider("Hora da operação",         8,  16, 12)
             with c7:
@@ -326,7 +380,8 @@ if pagina == "Previsão de Risco":
                 peso = st.number_input("Peso do equipamento (kg)", 7000, 15000, 10000, step=500)
 
             if iot:
-                st.caption("Campos com IoT / API / GPS preenchidos automaticamente.")
+                origem_form = "Open-Meteo" if clima_real else "sensores simulados"
+                st.caption(f"Sliders preenchidos por {origem_form}.")
 
             submitted = st.form_submit_button("Calcular Risco", use_container_width=True, type="primary")
 
