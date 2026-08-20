@@ -1,0 +1,155 @@
+# -*- coding: utf-8 -*-
+"""
+Simulador de sensores IoT, GPS e telemetria da máquina.
+
+Gera um payload *plano* no contrato do modelo (as 11 features).
+Os cenários (critico / moderado / seguro) seguem a mesma lógica
+do gerador de dataset, para o demo produzir scores coerentes.
+"""
+
+from __future__ import annotations
+
+import math
+import random
+from datetime import datetime
+from typing import Dict, Literal, Optional
+
+from integracao.contrato import COORDENADAS_PADRAO, EQUIPAMENTOS, TIPOS_SOLO
+from integracao.simuladores.equipamentos import SimuladorEquipamento
+from integracao.simuladores.gps_localizacao import SimuladorGPS
+
+Cenario = Literal["critico", "moderado", "seguro", "aleatorio"]
+
+
+class SimuladorIoT:
+    """Rede fictícia de sensores de gleba + telemetria embarcada."""
+
+    def __init__(self, seed: Optional[int] = None) -> None:
+        if seed is not None:
+            random.seed(seed)
+        self.gps = SimuladorGPS(seed=seed)
+        self.equipamentos = SimuladorEquipamento(seed=seed)
+
+    def ler_sensor_umidade(
+        self,
+        tipo_solo: str,
+        chuva_recente_mm: float = 0.0,
+    ) -> float:
+        faixas = {
+            "argiloso": (40.0, 80.0),
+            "franco": (30.0, 65.0),
+            "arenoso": (10.0, 50.0),
+        }
+        minimo, maximo = faixas.get(tipo_solo, faixas["franco"])
+        umidade = random.uniform(minimo, maximo)
+        if chuva_recente_mm > 0:
+            umidade = min(100.0, umidade + min(chuva_recente_mm * 0.5, 30.0))
+        umidade += random.uniform(-2.0, 2.0)
+        return round(max(0.0, min(100.0, umidade)), 1)
+
+    def ler_sensor_temperatura(
+        self,
+        hora_do_dia: int,
+        estacao: str = "verao",
+    ) -> float:
+        base = {"verao": 32, "outono": 26, "inverno": 22, "primavera": 28}.get(estacao, 32)
+        angulo = ((hora_do_dia - 5) / 24.0) * 2 * math.pi
+        temperatura = base + 6 * math.sin(angulo) + random.uniform(-0.5, 0.5)
+        return round(temperatura, 1)
+
+    def ler_sensor_declividade(self, declividade_real: float) -> float:
+        leitura = declividade_real + random.uniform(-0.5, 0.5)
+        return round(max(0.0, leitura), 1)
+
+    def ler_gps(
+        self,
+        lat_base: float,
+        lon_base: float,
+        distancia_agua_m: float,
+    ) -> Dict:
+        return self.gps.ler(lat_base, lon_base, distancia_agua_m)
+
+    def _telemetria(self, equipamento: str) -> Dict:
+        return self.equipamentos.ler_telemetria(equipamento)
+
+    def _parametros_cenario(self, cenario: Cenario) -> Dict:
+        if cenario == "critico":
+            return {
+                "tipo_solo": "argiloso",
+                "chuva_72h": random.uniform(80, 100),
+                "declividade": random.uniform(12, 20),
+                "distancia_agua": random.uniform(20, 80),
+                "hora": random.randint(13, 16),
+                "historico": random.randint(2, 6),
+            }
+        if cenario == "moderado":
+            return {
+                "tipo_solo": random.choice(["argiloso", "franco"]),
+                "chuva_72h": random.uniform(40, 75),
+                "declividade": random.uniform(5, 12),
+                "distancia_agua": random.uniform(100, 350),
+                "hora": random.randint(10, 15),
+                "historico": random.randint(1, 4),
+            }
+        if cenario == "seguro":
+            return {
+                "tipo_solo": random.choice(["franco", "arenoso"]),
+                "chuva_72h": random.uniform(0, 35),
+                "declividade": random.uniform(0, 5),
+                "distancia_agua": random.uniform(400, 1000),
+                "hora": random.randint(8, 12),
+                "historico": random.randint(0, 2),
+            }
+        return {
+            "tipo_solo": random.choice(list(TIPOS_SOLO)),
+            "chuva_72h": random.uniform(0, 120),
+            "declividade": random.uniform(0, 20),
+            "distancia_agua": random.uniform(20, 1000),
+            "hora": random.randint(8, 17),
+            "historico": random.randint(0, 5),
+        }
+
+    def simular_cenario_completo(
+        self,
+        cenario: Cenario = "aleatorio",
+        latitude: float = COORDENADAS_PADRAO["latitude"],
+        longitude: float = COORDENADAS_PADRAO["longitude"],
+        equipamento: Optional[str] = None,
+    ) -> Dict:
+        """Monta uma leitura completa no contrato das 11 features."""
+        params = self._parametros_cenario(cenario)
+        equipamento = equipamento or random.choice(list(EQUIPAMENTOS))
+        if equipamento not in EQUIPAMENTOS:
+            raise ValueError(f"Equipamento inválido: {equipamento}")
+
+        tipo_solo = params["tipo_solo"]
+        chuva = round(params["chuva_72h"], 1)
+        hora = int(params["hora"])
+        gps = self.ler_gps(latitude, longitude, params["distancia_agua"])
+        telem = self._telemetria(equipamento)
+        hora = max(8, min(16, hora))
+
+        return {
+            "chuva_72h": round(min(100.0, max(0.0, chuva)), 1),
+            "umidade_solo": self.ler_sensor_umidade(tipo_solo, chuva / 3.0),
+            "declividade": min(20.0, self.ler_sensor_declividade(params["declividade"])),
+            "distancia_agua": round(min(1000.0, max(5.0, gps["distancia_agua"])), 1),
+            "temperatura": round(min(36.0, max(22.0, self.ler_sensor_temperatura(hora))), 1),
+            "tipo_solo": tipo_solo,
+            "tipo_pneu": telem["tipo_pneu"],
+            "peso_equipamento": telem["peso_equipamento"],
+            "hora_operacao": hora,
+            "historico_atolamentos": int(params["historico"]),
+            "equipamento": equipamento,
+            "fonte_dados": "IOT",
+            "timestamp": datetime.now().strftime("%d/%m/%Y %H:%M:%S"),
+            "cenario": cenario,
+            "latitude": gps["latitude"],
+            "longitude": gps["longitude"],
+            "precisao_gps_m": gps["precisao_m"],
+        }
+
+
+def simular_leitura_iot(cenario: str = "aleatorio") -> dict:
+    """Atalho usado pelo dashboard — mesma assinatura da função antiga."""
+    return SimuladorIoT().simular_cenario_completo(cenario=cenario)  # type: ignore[arg-type]
