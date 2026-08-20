@@ -44,6 +44,9 @@ def obter_usuario_atual(
         return jwt_handler.obter_usuario(token)
 
     except InvalidTokenError:
+        auditoria.registrar(
+            evento="TOKEN_INVALIDO"
+        )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Token inválido ou expirado.",
@@ -63,12 +66,24 @@ def requer_permissao(permissao: Permissao):
         try:
             perfil = Perfil(usuario["role"])
         except (KeyError, ValueError):
+            auditoria.registrar(
+                evento="PERFIL_INVALIDO",
+                usuario_id=usuario.get("user_id"),
+            )
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Perfil de usuário inválido.",
             )
 
         if not usuario_tem_permissao(perfil, permissao):
+            auditoria.registrar(
+                evento="PERMISSAO_NEGADA",
+                usuario_id=usuario.get("user_id"),
+                detalhes={
+                    "perfil": perfil.value,
+                    "permissao": permissao.value,
+                }
+            )
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Usuário não possui permissão para esta ação.",
