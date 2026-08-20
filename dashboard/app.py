@@ -44,9 +44,6 @@ SCL_PATH   = os.path.join(ROOT, "models", "scaler.pkl")
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
-import importlib
-import integracao.contrato as _contrato
-importlib.reload(_contrato)
 from integracao.contrato import CIDADES_GLEBA, COORDENADAS_PADRAO, resolver_gleba
 from integracao.coletor import ColetorFontes
 from integracao.simuladores.iot_sensores import simular_leitura_iot
