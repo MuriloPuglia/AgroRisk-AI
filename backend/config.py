@@ -51,6 +51,10 @@ class Settings(BaseSettings):
         case_sensitive=False,
         extra="ignore",
     )
+    
+    # Segurança
+    jwt_secret_key: str
+
 
 
 # Instância global das configurações
