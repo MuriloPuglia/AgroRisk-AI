@@ -79,5 +79,5 @@ def prever_risco(
 
         raise HTTPException(
             status_code=500,
-            detail=f"Erro ao realizar previsão de risco: {str(erro)}",
+            detail=f"Erro ao realizar previsão de risco",
         )
