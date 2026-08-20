@@ -16,6 +16,7 @@ from jwt.exceptions import InvalidTokenError
 
 from security.auth.jwt_handler import JWTHandler
 from security.rbac.roles import Perfil, Permissao, usuario_tem_permissao
+from security.audit import auditoria
 from backend.config import settings
 
 
