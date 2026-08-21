@@ -44,6 +44,7 @@ SCL_PATH   = os.path.join(ROOT, "models", "scaler.pkl")
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
+from dashboard.auth import exigir_login, render_usuario_sidebar
 from integracao.contrato import CIDADES_GLEBA, COORDENADAS_PADRAO, resolver_gleba
 from integracao.coletor import ColetorFontes
 from integracao.simuladores.iot_sensores import simular_leitura_iot
@@ -156,6 +157,12 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
+# ─── Login ─────────────────────────────────────────────────────────────────────
+# Nada abaixo desta linha executa para quem não está autenticado:
+# exigir_login() renderiza o formulário e chama st.stop().
+
+authenticator, usuario = exigir_login()
+
 # ─── Sidebar ───────────────────────────────────────────────────────────────────
 
 with st.sidebar:
@@ -178,6 +185,9 @@ with st.sidebar:
     """)
     st.divider()
     st.caption("FIAP · Challenge Sompo · Sprint 2")
+    st.divider()
+
+render_usuario_sidebar(authenticator, usuario)
 
 # ─── Carregamento ──────────────────────────────────────────────────────────────
 
