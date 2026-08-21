@@ -1,11 +1,53 @@
-.obsidian
-
-# Ambiente virtual
-.venv/
-
-# Variáveis de ambiente e credenciais
-.env
-
-# Arquivos gerados pelo Python
+# ─── Python ────────────────────────────────────────────────────────────────────
 __pycache__/
-*.pyc
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# ─── Ambientes virtuais ────────────────────────────────────────────────────────
+.venv/
+venv/
+env/
+ENV/
+
+# ─── Testes e cobertura ────────────────────────────────────────────────────────
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+
+# ─── Notebooks ─────────────────────────────────────────────────────────────────
+.ipynb_checkpoints/
+
+# ─── Credenciais do dashboard ──────────────────────────────────────────────────
+dashboard/config_auth.yaml
+
+# ─── Segredos e configuração local ─────────────────────────────────────────────
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ─── Logs e artefatos de execução ──────────────────────────────────────────────
+*.log
+logs/
+.cache/
+
+# ─── Editores e SO ─────────────────────────────────────────────────────────────
+.obsidian
+.vscode/
+.idea/
+.claude/
+*.swp
+.DS_Store
+Thumbs.db
+desktop.ini
