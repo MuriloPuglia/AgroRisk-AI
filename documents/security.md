@@ -1,4 +1,4 @@
-# AgroRisk AI — Security Architecture
+# AgroRisk AI — Arquitetura de Segurança
 
 ## 1. Visão Geral
 
