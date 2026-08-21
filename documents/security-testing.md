@@ -15,7 +15,7 @@ de autenticação, autorização e proteção da API.
 - [ ] Senha correta é aceita.
 - [ ] Access token é gerado.
 - [ ] Token possui expiração.
-- [X] Token contém a identificação do usuário.
+- [ ] Token contém a identificação do usuário.
 - [ ] Token contém o role correto.
 
 ### Invalid Login
