@@ -1,4 +1,4 @@
-# AgroRisk AI — Authentication
+# AgroRisk AI — Autenticação
 
 ## 1. Objetivo
 
