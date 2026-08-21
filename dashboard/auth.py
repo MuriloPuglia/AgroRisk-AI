@@ -6,8 +6,10 @@ Usa `streamlit-authenticator`: senhas com hash bcrypt e sessão mantida
 em cookie assinado — o usuário continua logado depois de um F5.
 
 As credenciais ficam em `dashboard/config_auth.yaml`, que **não** vai para
-o repositório. Use `config_auth.example.yaml` como molde e
-`python dashboard/gerar_hash.py` para gerar o hash de cada senha.
+o repositório. Crie o seu com `python setup_projeto.py --usuario`.
+
+Atenção: a lib reescreve esse arquivo para registrar as tentativas falhas,
+e a reescrita descarta comentários. Não guarde anotações nele.
 """
 
 from __future__ import annotations
@@ -50,13 +52,21 @@ def carregar_config(caminho: str | None = None) -> Dict[str, Any]:
     return config
 
 
-def criar_authenticator(config: Dict[str, Any] | None = None) -> stauth.Authenticate:
-    """Monta o objeto de autenticação a partir da configuração."""
-    config = config or carregar_config()
-    cookie = config["cookie"]
+def criar_authenticator(caminho: str | None = None) -> stauth.Authenticate:
+    """
+    Monta o objeto de autenticação.
+
+    Passamos o *caminho* do arquivo, e não o dicionário de credenciais, de
+    propósito: só com o caminho a lib persiste o contador de tentativas
+    falhas no YAML. Como o Streamlit reexecuta o script inteiro a cada
+    interação, um dicionário em memória seria recriado a cada tentativa e
+    o limite de `MAX_TENTATIVAS` nunca chegaria a acumular.
+    """
+    arquivo = caminho or CONFIG_PATH
+    cookie = carregar_config(arquivo)["cookie"]
 
     return stauth.Authenticate(
-        config["credentials"],
+        arquivo,
         cookie["name"],
         cookie["key"],
         cookie.get("expiry_days", 1),

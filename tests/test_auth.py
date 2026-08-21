@@ -14,7 +14,7 @@ if ROOT not in sys.path:
 
 import streamlit_authenticator as stauth
 
-from dashboard.auth import EXEMPLO_PATH, carregar_config
+from dashboard.auth import EXEMPLO_PATH, carregar_config, criar_authenticator
 
 
 def _escrever(conteudo: str) -> str:
@@ -78,6 +78,48 @@ class TestExemploVersionado(unittest.TestCase):
                 "o arquivo de exemplo não pode conter hash de senha real",
             )
         self.assertTrue(str(config["cookie"]["key"]).startswith("COLE_AQUI"))
+
+
+class TestLimiteDeTentativas(unittest.TestCase):
+    """
+    O contador de tentativas falhas só é gravado se a lib receber o
+    *caminho* do arquivo. Passando um dicionário, ele viveria em memória e
+    seria zerado a cada rerun do Streamlit — o limite nunca acumularia.
+    """
+
+    def setUp(self):
+        import shutil
+
+        from dashboard.auth import CONFIG_PATH
+
+        if not os.path.exists(CONFIG_PATH):
+            self.skipTest("config_auth.yaml local ausente")
+
+        self.caminho = _escrever("")
+        shutil.copy(CONFIG_PATH, self.caminho)
+        config = carregar_config(self.caminho)
+        self.usuario = sorted(config["credentials"]["usernames"])[0]
+
+    def tearDown(self):
+        os.unlink(self.caminho)
+
+    def _tentativas(self):
+        config = carregar_config(self.caminho)
+        return (
+            config["credentials"]["usernames"][self.usuario]
+            .get("failed_login_attempts", 0)
+        )
+
+    def test_authenticator_recebe_o_caminho_e_nao_um_dicionario(self):
+        autenticador = criar_authenticator(self.caminho)
+        self.assertEqual(autenticador.path, self.caminho)
+
+    def test_tentativas_falhas_sobrevivem_ao_rerun(self):
+        for esperado in (1, 2, 3):
+            autenticador = criar_authenticator(self.caminho)  # como num rerun
+            modelo = autenticador.authentication_controller.authentication_model
+            modelo.check_credentials(self.usuario, "senha-errada")
+            self.assertEqual(self._tentativas(), esperado)
 
 
 class TestHashDeSenha(unittest.TestCase):
