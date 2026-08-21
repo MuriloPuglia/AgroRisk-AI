@@ -1,0 +1,38 @@
+# Molde das credenciais do dashboard AgroRisk-AI.
+#
+# Na maioria dos casos voce NAO precisa editar isto a mao. Use:
+#
+#     python setup_projeto.py --usuario
+#
+# O script pergunta os dados, gera o hash e escreve o config_auth.yaml.
+#
+# Se ainda assim quiser montar o arquivo manualmente:
+# 1. Copie este arquivo para `config_auth.yaml` (que fica fora do Git).
+# 2. Gere o hash de cada senha e a chave do cookie com:
+#        python dashboard/gerar_hash.py
+# 3. Substitua os valores COLE_AQUI_* abaixo.
+#
+# O campo `roles` alimenta st.session_state["roles"] e fica disponível
+# para o controle de acesso por papel (security/rbac/roles.py).
+
+credentials:
+  usernames:
+    danilo:
+      email: COLE_AQUI_O_EMAIL
+      first_name: Danilo
+      last_name: Almeida
+      password: COLE_AQUI_O_HASH_BCRYPT
+      roles:
+        - admin
+    operador:
+      email: operador@agrorisk.local
+      first_name: Operador
+      last_name: Campo
+      password: COLE_AQUI_O_HASH_BCRYPT
+      roles:
+        - operador
+
+cookie:
+  name: agrorisk_auth
+  key: COLE_AQUI_UMA_CHAVE_ALEATORIA
+  expiry_days: 1
