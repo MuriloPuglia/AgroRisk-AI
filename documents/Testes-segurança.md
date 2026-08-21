@@ -1,4 +1,4 @@
-# AgroRisk AI — Security Testing
+# AgroRisk AI — Testes de segurança
 
 ## 1. Objetivo
 
