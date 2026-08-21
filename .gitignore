@@ -27,6 +27,9 @@ htmlcov/
 # ─── Notebooks ─────────────────────────────────────────────────────────────────
 .ipynb_checkpoints/
 
+# ─── Credenciais do dashboard ──────────────────────────────────────────────────
+dashboard/config_auth.yaml
+
 # ─── Segredos e configuração local ─────────────────────────────────────────────
 .env
 .env.*
@@ -43,6 +46,7 @@ logs/
 .obsidian
 .vscode/
 .idea/
+.claude/
 *.swp
 .DS_Store
 Thumbs.db
