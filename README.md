@@ -102,8 +102,16 @@ cd AgroRisk-AI
 
 ### Passo 2 — Instale as dependências
 
+O jeito mais rápido é o setup guiado, que instala tudo e já cria seu usuário de acesso:
+
 ```bash
-pip install streamlit scikit-learn pandas numpy matplotlib seaborn
+python setup_projeto.py
+```
+
+Se preferir só as dependências:
+
+```bash
+pip install -r requirements.txt
 ```
 
 ### Passo 3 — Popular o banco de dados Oracle (opcional)
@@ -126,6 +134,23 @@ python python/gerador_dados.py
 ```
 
 ---
+
+### Passo 4 — Configure seu usuário de acesso
+
+O dashboard é protegido por login. As credenciais ficam em
+`dashboard/config_auth.yaml`, que **não vai para o repositório** — cada pessoa
+cria o seu.
+
+```bash
+python setup_projeto.py --usuario
+```
+
+O script pergunta usuário, nome, e-mail, papel (`admin` ou `operador`) e senha.
+A senha é gravada como hash bcrypt; o texto puro não fica em lugar nenhum. Para
+adicionar mais gente depois, é só rodar o mesmo comando.
+
+> Se você clonou o repositório e o dashboard reclamar de "Configuração de acesso
+> inválida", é porque este passo ainda não foi feito.
 
 ### Passo 5 — (Opcional) Regenere o dataset
 
@@ -154,6 +179,9 @@ python -m streamlit run dashboard/app.py
 ```
 
 Acesse em: **http://localhost:8501**
+
+Entre com o usuário criado no **Passo 4**. A sessão fica num cookie, então um F5
+não desloga; use o botão **Sair** na barra lateral para encerrar.
 
 O dashboard possui três páginas:
 | Página | O que faz |
