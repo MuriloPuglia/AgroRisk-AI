@@ -55,3 +55,30 @@ def usuario_tem_permissao(perfil: Perfil, permissao: Permissao) -> bool:
 def obter_permissoes(perfil: Perfil) -> Set[Permissao]:
     """Retorna todas as permissões de um perfil."""
     return PERMISSOES_POR_PERFIL.get(perfil, set())
+    
+
+def papeis_tem_permissao(
+    papeis: list[str],
+    permissao: Permissao,
+) -> bool:
+    """
+    Verifica se algum dos papéis do usuário possui determinada permissão.
+
+    Args:
+        papeis: Lista de papéis recebidos do sistema de autenticação.
+        permissao: Permissão que será verificada.
+
+    Returns:
+        True se pelo menos um dos papéis possuir a permissão.
+    """
+
+    for papel in papeis:
+        try:
+            perfil = Perfil(papel)
+        except ValueError:
+            continue
+
+        if usuario_tem_permissao(perfil, permissao):
+            return True
+
+    return False
