@@ -45,6 +45,7 @@ if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
 from dashboard.auth import exigir_login, render_usuario_sidebar
+from security.rbac.roles import Permissao, papeis_tem_permissao
 from integracao.contrato import CIDADES_GLEBA, COORDENADAS_PADRAO, resolver_gleba
 from integracao.coletor import ColetorFontes
 from integracao.simuladores.iot_sensores import simular_leitura_iot
@@ -399,6 +400,13 @@ if pagina == "Previsão de Risco":
         st.markdown('<p class="section-title">Resultado da análise</p>', unsafe_allow_html=True)
 
         if submitted:
+            if not papeis_tem_permissao(
+                usuario["papeis"],
+                Permissao.EXECUTAR_PREVISAO,
+            ):
+                st.error("Você não possui permissão para executar previsões.")
+                st.stop()
+
             resultado = prever_risco(modelo, scaler, encoders, {
                 "chuva_72h": chuva, "umidade_solo": umidade, "declividade": decliv,
                 "distancia_agua": dist_agua, "temperatura": temperatura,

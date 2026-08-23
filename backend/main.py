@@ -1,14 +1,14 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Depends, HTTPException
 
 from backend.models.request import OperacaoAgricolaRequest
 from backend.models.response import OperacaoResponse
 from backend.services.predicao import ServicoPredicao
 from backend.services.persistencia import ServicoPersistencia
-from backend.utils.logger import configurar_logger
+from backend.utils.logger import logger
 
-
-logger = configurar_logger()
-
+from security.auth.dependencies import requer_permissao
+from security.rbac.roles import Permissao
+from security.audit import auditoria
 
 app = FastAPI(
     title="AgroRisk AI",
@@ -38,7 +38,10 @@ def health():
 
 
 @app.post("/risco", response_model=OperacaoResponse)
-def prever_risco(entrada: OperacaoAgricolaRequest):
+def prever_risco(
+        entrada: OperacaoAgricolaRequest,
+        usuario: dict = Depends(requer_permissao(Permissao.EXECUTAR_PREVISAO)),
+    ):
     try:
         # 1. Executa a previsão de risco
         previsao = servico_predicao.prever(entrada)
@@ -50,6 +53,15 @@ def prever_risco(entrada: OperacaoAgricolaRequest):
         )
 
         logger.info(f"Operação {operacao_id} salva com sucesso")
+
+        auditoria.registrar(
+            evento="PREVISAO_EXECUTADA",
+            usuario_id=usuario.get("user_id"),
+            detalhes={
+                "operacao_id": operacao_id,
+                "nivel_risco": previsao.nivel_risco,
+            },
+        )
 
         # 3. Retorna a resposta completa
         return OperacaoResponse(
@@ -67,5 +79,5 @@ def prever_risco(entrada: OperacaoAgricolaRequest):
 
         raise HTTPException(
             status_code=500,
-            detail=f"Erro ao realizar previsão de risco: {str(erro)}",
+            detail=f"Erro ao realizar previsão de risco",
         )

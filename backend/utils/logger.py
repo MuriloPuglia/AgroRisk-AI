@@ -12,3 +12,5 @@ def configurar_logger():
     )
 
     return logging.getLogger("AgroRisk")
+    
+logger = configurar_logger()

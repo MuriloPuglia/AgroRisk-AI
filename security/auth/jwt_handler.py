@@ -125,8 +125,14 @@ class JWTHandler:
 
         payload = self.validar_token(token)
 
+        role = payload.get("role")
+
+        if not role:
+            raise InvalidTokenError(
+                "Token não contém perfil do usuário."
+            )
+
         return {
             "user_id": payload["sub"],
-            "role": payload.get("role"),
+            "role": role,
         }
-

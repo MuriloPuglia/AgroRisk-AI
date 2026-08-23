@@ -1,15 +1,17 @@
 """
-Sistema de logging de auditoria do AgroRisk AI.
+Auditoria de eventos de segurança do AgroRisk AI.
 
-Registra ações relevantes dos usuários para permitir
-rastreabilidade de acesso, operações e decisões do sistema.
+Responsável por registrar eventos importantes relacionados à
+autenticação, autorização e ações sensíveis da aplicação.
 """
 
 import json
 import logging
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Optional
+from typing import Any, Optional
+
+from security.crypto.sensitive_data import proteger_dados
 
 
 class TipoEvento(str, Enum):
@@ -27,12 +29,7 @@ class AuditLogger:
     """Logger responsável pelos registros de auditoria."""
 
     def __init__(self, log_file: str = "auditoria.log"):
-        """
-        Inicializa o logger de auditoria.
-
-        Args:
-            log_file: Caminho do arquivo onde os eventos serão registrados.
-        """
+        """Inicializa o logger de auditoria."""
 
         self.logger = logging.getLogger("auditoria")
         self.logger.setLevel(logging.INFO)
@@ -40,14 +37,14 @@ class AuditLogger:
         if not self.logger.handlers:
             file_handler = logging.FileHandler(
                 log_file,
-                encoding="utf-8"
+                encoding="utf-8",
             )
 
             file_handler.setLevel(logging.INFO)
 
             formatter = logging.Formatter(
                 "%(asctime)s | %(levelname)s | %(message)s",
-                datefmt="%Y-%m-%d %H:%M:%S"
+                datefmt="%Y-%m-%d %H:%M:%S",
             )
 
             file_handler.setFormatter(formatter)
@@ -56,23 +53,13 @@ class AuditLogger:
     def registrar_evento(
         self,
         tipo_evento: TipoEvento,
-        usuario_id: str,
-        recurso: str,
-        detalhes: Optional[dict] = None,
+        usuario_id: str | None = None,
+        recurso: str | None = None,
+        detalhes: dict[str, Any] | None = None,
         ip_origem: Optional[str] = None,
         sucesso: bool = True,
     ) -> None:
-        """
-        Registra um evento de auditoria.
-
-        Args:
-            tipo_evento: Tipo da ação realizada.
-            usuario_id: Usuário responsável pela ação.
-            recurso: Endpoint ou recurso acessado.
-            detalhes: Informações adicionais relevantes.
-            ip_origem: IP de origem da requisição.
-            sucesso: Indica se a ação foi concluída com sucesso.
-        """
+        """Registra um evento de auditoria."""
 
         evento = {
             "timestamp": datetime.now(timezone.utc).isoformat(),
@@ -84,11 +71,37 @@ class AuditLogger:
             "detalhes": detalhes or {},
         }
 
+        dados_protegidos = proteger_dados(evento)
+
         self.logger.info(
             json.dumps(
-                evento,
-                ensure_ascii=False
+                dados_protegidos,
+                ensure_ascii=False,
             )
+        )
+
+    def registrar(
+        self,
+        evento: str,
+        usuario_id: str | None = None,
+        detalhes: dict[str, Any] | None = None,
+    ) -> None:
+        """
+        Método de compatibilidade utilizado pelos módulos de segurança.
+
+        Permite registrar eventos através do formato simplificado usado
+        pelo RBAC e pelas dependências de autenticação.
+        """
+
+        try:
+            tipo_evento = TipoEvento(evento.lower())
+        except ValueError:
+            tipo_evento = TipoEvento.ERRO
+
+        self.registrar_evento(
+            tipo_evento=tipo_evento,
+            usuario_id=usuario_id,
+            detalhes=detalhes,
         )
 
     def registrar_login(
@@ -121,7 +134,7 @@ class AuditLogger:
             usuario_id=usuario_id,
             recurso=recurso,
             detalhes={
-                "permissao_necessaria": permissao_necessaria
+                "permissao_necessaria": permissao_necessaria,
             },
             ip_origem=ip_origem,
             sucesso=False,
@@ -129,3 +142,24 @@ class AuditLogger:
 
 
 audit_logger = AuditLogger()
+
+
+class Auditoria:
+    """Interface de auditoria compatível com os módulos de segurança."""
+
+    @staticmethod
+    def registrar(
+        evento: str,
+        usuario_id: str | None = None,
+        detalhes: dict[str, Any] | None = None,
+    ) -> None:
+        """Registra um evento através do logger centralizado."""
+
+        audit_logger.registrar(
+            evento=evento,
+            usuario_id=usuario_id,
+            detalhes=detalhes,
+        )
+
+
+auditoria = Auditoria()

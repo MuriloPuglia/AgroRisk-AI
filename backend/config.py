@@ -54,6 +54,7 @@ class Settings(BaseSettings):
     
     # Segurança
     jwt_secret_key: str
+    encryption_key: str
 
 
 
