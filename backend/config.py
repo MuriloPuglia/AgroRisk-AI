@@ -46,16 +46,19 @@ class Settings(BaseSettings):
     )
 
     model_config = SettingsConfigDict(
-        env_file=".env",
+        env_file=[str(BASE_DIR / ".env"), ".env"],
         env_file_encoding="utf-8",
         case_sensitive=False,
         extra="ignore",
     )
     
     # Segurança
-    jwt_secret_key: str
-    encryption_key: str
-
+    jwt_secret_key: str = Field(
+        default="agrorisk-jwt-secret-key-2024-fiap-sompo-enterprise-challenge-sprint3"
+    )
+    encryption_key: str = Field(
+        default="MDEyMzQ1Njc4OWFiY2RlZjAxMjM0NTY3ODlhYmNkZWY="
+    )
 
 
 # Instância global das configurações

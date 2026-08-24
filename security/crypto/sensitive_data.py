@@ -42,6 +42,9 @@ def mascarar_valor(valor: Any) -> str:
     return "***REDACTED***"
 
 
+mascarar_dado = mascarar_valor
+
+
 def proteger_dados(dados: dict[str, Any]) -> dict[str, Any]:
     """
     Remove a exposição de campos sensíveis de um dicionário.

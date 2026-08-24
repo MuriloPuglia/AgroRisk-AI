@@ -1,0 +1,151 @@
+{
+  "info": {
+    "_postman_id": "c7a8b912-34ef-4567-89ab-cdef01234567",
+    "name": "AgroRisk AI — API Collection (Sprint 3)",
+    "description": "Coleção completa de endpoints para a API FastAPI do AgroRisk AI (Challenge FIAP - Sompo Seguros).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8000",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Diagnóstico",
+      "item": [
+        {
+          "name": "Status Geral da API",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/",
+              "host": ["{{baseUrl}}"],
+              "path": [""]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Previsão de Risco",
+      "item": [
+        {
+          "name": "Calcular Risco (Cenário ALTO)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"equipamento\": \"Colheitadeira\",\n  \"peso_equipamento\": 14000.0,\n  \"tipo_pneu\": \"padrao\",\n  \"chuva_72h\": 95.0,\n  \"temperatura\": 24.0,\n  \"tipo_solo\": \"argiloso\",\n  \"umidade_solo\": 85.0,\n  \"declividade\": 15.0,\n  \"distancia_agua\": 50.0,\n  \"hora_operacao\": 14,\n  \"historico_atolamentos\": 4,\n  \"fonte_dados\": \"IOT\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/risco",
+              "host": ["{{baseUrl}}"],
+              "path": ["risco"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Calcular Risco (Cenário BAIXO)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"equipamento\": \"Trator\",\n  \"peso_equipamento\": 8000.0,\n  \"tipo_pneu\": \"esteira\",\n  \"chuva_72h\": 5.0,\n  \"temperatura\": 30.0,\n  \"tipo_solo\": \"arenoso\",\n  \"umidade_solo\": 20.0,\n  \"declividade\": 2.0,\n  \"distancia_agua\": 800.0,\n  \"hora_operacao\": 9,\n  \"historico_atolamentos\": 0,\n  \"fonte_dados\": \"MANUAL\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/risco",
+              "host": ["{{baseUrl}}"],
+              "path": ["risco"]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Calcular Risco (Cenário MÉDIO)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"equipamento\": \"Pulverizador\",\n  \"peso_equipamento\": 10000.0,\n  \"tipo_pneu\": \"alta_flutuacao\",\n  \"chuva_72h\": 45.0,\n  \"temperatura\": 27.0,\n  \"tipo_solo\": \"franco\",\n  \"umidade_solo\": 55.0,\n  \"declividade\": 7.0,\n  \"distancia_agua\": 250.0,\n  \"hora_operacao\": 11,\n  \"historico_atolamentos\": 1,\n  \"fonte_dados\": \"API_OPENMETEO\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/risco",
+              "host": ["{{baseUrl}}"],
+              "path": ["risco"]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Autenticação",
+      "item": [
+        {
+          "name": "Login e Obtenção de Token JWT",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"username\": \"operador\",\n  \"password\": \"senha123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["api", "v1", "auth", "login"]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}

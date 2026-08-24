@@ -1,6 +1,6 @@
 -- =========================================
 -- INSERTS - SENSORES_OPERACAO - AGRORISK AI
--- Sprint 2 - Sompo Challenge
+-- Sprint 3 - Sompo Challenge
 -- 300 registros gerados a partir de dataset_agrorisk.csv
 -- =========================================
 

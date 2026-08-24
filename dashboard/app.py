@@ -185,7 +185,7 @@ with st.sidebar:
     - 🟢 **BAIXO** — Condições normais
     """)
     st.divider()
-    st.caption("FIAP · Challenge Sompo · Sprint 2")
+    st.caption("FIAP · Challenge Sompo · Sprint 3")
     st.divider()
 
 render_usuario_sidebar(authenticator, usuario)

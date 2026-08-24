@@ -1,6 +1,6 @@
 -- =========================================
 -- CREATE TABLES - AGRORISK AI
--- Sprint 2 — Sompo Challenge
+-- Sprint 3 — Sompo Challenge
 -- =========================================
 
 -- Tabela principal de leitura dos sensores IoT e entrada manual
