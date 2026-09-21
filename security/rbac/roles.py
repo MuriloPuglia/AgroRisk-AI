@@ -12,30 +12,51 @@ class Perfil(str, Enum):
     ADMIN = "admin"  # Acesso total
     GESTOR = "gestor"  # Gestão de operações e relatórios
     OPERADOR = "operador"  # Operação de campo
-    VISITANTE = "visitante"
+    ANALISTA = "analista"  # Análise de riscos e auditoria
+    VISITANTE = "visitante"  # Acesso limitado somente leitura
 
 
 class Permissao(str, Enum):
     """Permissões atômicas do sistema."""
 
     EXECUTAR_PREVISAO = "previsao:executar"
+    ACESSAR_DASHBOARD = "dashboard:acessar"
+    EXPORTAR_DADOS = "dados:exportar"
+    PAINEL_ADMIN = "admin:painel"
+    CONSULTAR_LOGS = "auditoria:consultar"
+    GERENCIAR_USUARIOS = "usuarios:gerenciar"
 
 # Mapeamento de perfis para permissões
 PERMISSOES_POR_PERFIL: Dict[Perfil, Set[Permissao]] = {
     Perfil.ADMIN: {
         # Admin tem todas as permissões
         Permissao.EXECUTAR_PREVISAO,
+        Permissao.ACESSAR_DASHBOARD,
+        Permissao.EXPORTAR_DADOS,
+        Permissao.PAINEL_ADMIN,
+        Permissao.CONSULTAR_LOGS,
+        Permissao.GERENCIAR_USUARIOS,
     },
 
     Perfil.GESTOR: {
         Permissao.EXECUTAR_PREVISAO,
+        Permissao.ACESSAR_DASHBOARD,
+        Permissao.EXPORTAR_DADOS,
     },
 
     Perfil.OPERADOR: {
         Permissao.EXECUTAR_PREVISAO,
     },
 
-    Perfil.VISITANTE: set()
+    Perfil.ANALISTA: {
+        Permissao.ACESSAR_DASHBOARD,
+        Permissao.EXPORTAR_DADOS,
+        Permissao.CONSULTAR_LOGS,
+    },
+
+    Perfil.VISITANTE: {
+        Permissao.ACESSAR_DASHBOARD,  # Somente leitura
+    }
 }
 
 def usuario_tem_permissao(perfil: Perfil, permissao: Permissao) -> bool:

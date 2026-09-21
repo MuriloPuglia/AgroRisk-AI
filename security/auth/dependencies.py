@@ -36,16 +36,35 @@ def obter_usuario_atual(
 ) -> dict[str, Any]:
     """
     Valida o JWT e retorna os dados do usuário autenticado.
+    
+    Verifica:
+    1. Se o token está na blacklist (revogado)
+    2. Se o token é válido e não expirou
+    3. Se o usuário existe e tem perfil válido
     """
 
     token = credenciais.credentials
+
+    # Verificar se token está na blacklist
+    from security.auth.token_blacklist import token_blacklist
+    from security.audit.logger import TipoEvento
+    
+    if token_blacklist.esta_revogado(token):
+        auditoria.registrar(
+            evento=TipoEvento.TOKEN_REVOGADO.value
+        )
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Token revogado. Faça login novamente.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
 
     try:
         return jwt_handler.obter_usuario(token)
 
     except InvalidTokenError:
         auditoria.registrar(
-            evento="TOKEN_INVALIDO"
+            evento=TipoEvento.TOKEN_INVALIDO.value
         )
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

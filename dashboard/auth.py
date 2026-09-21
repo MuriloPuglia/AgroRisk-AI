@@ -15,6 +15,7 @@ e a reescrita descarta comentários. Não guarde anotações nele.
 from __future__ import annotations
 
 import os
+import sys
 from typing import Any, Dict
 
 import streamlit as st
@@ -22,11 +23,31 @@ import streamlit_authenticator as stauth
 import yaml
 from yaml.loader import SafeLoader
 
+# Adicionar raiz do projeto ao path para imports
+RAIZ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if RAIZ not in sys.path:
+    sys.path.insert(0, RAIZ)
+
+from security.audit.logger import audit_logger, TipoEvento
+from security.auth.rate_limiter import rate_limiter
+
 AQUI = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.path.join(AQUI, "config_auth.yaml")
 EXEMPLO_PATH = os.path.join(AQUI, "config_auth.example.yaml")
 
 MAX_TENTATIVAS = 5
+
+
+def _obter_ip_cliente() -> str:
+    """
+    Obtém o IP do cliente no contexto do Streamlit.
+    
+    Returns:
+        IP do cliente ou 'unknown' se não disponível.
+    """
+    # Streamlit não expõe o IP diretamente, então usamos placeholder
+    # Em produção, isso viria do proxy/load balancer
+    return st.session_state.get("client_ip", "unknown")
 
 
 def carregar_config(caminho: str | None = None) -> Dict[str, Any]:
@@ -81,10 +102,36 @@ def exigir_login() -> tuple[stauth.Authenticate, Dict[str, Any]]:
     enquanto a autenticação não for bem-sucedida. Só retorna para quem
     passou pelo login.
 
+    Implementa rate limiting e auditoria de eventos de login.
+
     Returns:
         Tupla com o authenticator (necessário para o botão de logout) e
         os dados do usuário logado.
     """
+    ip_cliente = _obter_ip_cliente()
+    
+    # Verificar rate limiting ANTES de tentar autenticar
+    if rate_limiter.esta_bloqueado(ip_cliente):
+        tempo_restante = rate_limiter.tempo_bloqueio_restante(ip_cliente)
+        
+        audit_logger.registrar_evento(
+            tipo_evento=TipoEvento.RATE_LIMIT_EXCEDIDO,
+            usuario_id=None,
+            ip_origem=ip_cliente,
+            recurso_acessado="dashboard/login",
+            sucesso=False,
+            detalhes={
+                "motivo": "IP bloqueado por muitas tentativas",
+                "minutos_restantes": tempo_restante,
+            }
+        )
+        
+        st.error(
+            f"⚠️ Muitas tentativas de login. "
+            f"Tente novamente em {tempo_restante} minutos."
+        )
+        st.stop()
+
     try:
         authenticator = criar_authenticator()
     except (FileNotFoundError, ValueError) as erro:
@@ -106,12 +153,41 @@ def exigir_login() -> tuple[stauth.Authenticate, Dict[str, Any]]:
     status = st.session_state.get("authentication_status")
 
     if status is False:
+        # Registrar falha de autenticação
+        username = st.session_state.get("username", "unknown")
+        
+        audit_logger.registrar_evento(
+            tipo_evento=TipoEvento.FALHA_AUTENTICACAO,
+            usuario_id=username,
+            ip_origem=ip_cliente,
+            recurso_acessado="dashboard/login",
+            sucesso=False,
+            detalhes={"motivo": "Credenciais inválidas"}
+        )
+        
+        # Registrar tentativa no rate limiter
+        rate_limiter.registrar_tentativa(ip_cliente)
+        
         st.error("Usuário ou senha incorretos.")
         st.stop()
 
     if status is None:
         st.info("Informe suas credenciais para acessar o dashboard.")
         st.stop()
+    
+    # Login bem-sucedido
+    username = st.session_state.get("username", "unknown")
+    
+    audit_logger.registrar_evento(
+        tipo_evento=TipoEvento.LOGIN,
+        usuario_id=username,
+        ip_origem=ip_cliente,
+        recurso_acessado="dashboard/login",
+        sucesso=True,
+    )
+    
+    # Resetar rate limiter após sucesso
+    rate_limiter.resetar_tentativas(ip_cliente)
 
     return authenticator, {
         "username": st.session_state.get("username"),
@@ -130,4 +206,20 @@ def render_usuario_sidebar(
 
     st.sidebar.markdown(f"**{usuario['nome']}**")
     st.sidebar.caption(f"{usuario['username']} · {papeis}")
-    authenticator.logout("Sair", location="sidebar", use_container_width=True)
+    
+    # Botão de logout
+    if st.sidebar.button("Sair", use_container_width=True):
+        # Registrar logout em auditoria
+        ip_cliente = _obter_ip_cliente()
+        
+        audit_logger.registrar_evento(
+            tipo_evento=TipoEvento.LOGOUT,
+            usuario_id=usuario.get("username"),
+            ip_origem=ip_cliente,
+            recurso_acessado="dashboard/logout",
+            sucesso=True,
+        )
+        
+        # Executar logout
+        authenticator.logout("Sair", location="sidebar", use_container_width=True)
+        st.rerun()

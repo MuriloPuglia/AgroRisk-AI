@@ -1,0 +1,54 @@
+usuarios:
+  admin:
+    id: usr_1789916298_1
+    login: admin
+    nome: Administrador do Sistema
+    email: admin@agrorisk.local
+    senha_hash: $2b$12$GqTgVi8E4XsOzHwdojx96OLLKdKVYT42OoE3A/VX3vNXGXo4uM4g2
+    role: admin
+    ativo: true
+    criado_em: '2026-09-20T14:58:18.804558+00:00'
+    tentativas_login: 0
+  gestor:
+    id: usr_1789916299_2
+    login: gestor
+    nome: Gestor de Operações
+    email: gestor@agrorisk.local
+    senha_hash: $2b$12$CKncMPQUEm1SxR4r74sHO.ucISfserfQkV2BA3fSckAUTM/NzSR/a
+    role: gestor
+    ativo: true
+    criado_em: '2026-09-20T14:58:19.088147+00:00'
+    tentativas_login: 0
+  operador:
+    id: usr_1789916299_3
+    login: operador
+    nome: Operador de Campo
+    email: operador@agrorisk.local
+    senha_hash: $2b$12$nS/qhbdKBVx58Vc5AAFZVOS5PN5GQTjtSTYYDi303NmorZyhHR.LS
+    role: operador
+    ativo: true
+    criado_em: '2026-09-20T14:58:19.389839+00:00'
+    tentativas_login: 0
+  analista:
+    id: usr_1789916299_4
+    login: analista
+    nome: Analista de Risco
+    email: analista@agrorisk.local
+    senha_hash: $2b$12$q.kkHY8FXZwRnEITsp0NgOkQW9Xx3BMqhEIdYtuk0VyizfRu4.La.
+    role: analista
+    ativo: true
+    criado_em: '2026-09-20T14:58:19.755809+00:00'
+    tentativas_login: 0
+  visitante:
+    id: usr_1789916300_5
+    login: visitante
+    nome: Visitante Externo
+    email: visitante@agrorisk.local
+    senha_hash: $2b$12$Nd/V.Dcsalv4Xf1AfKRGDurNH63gVAtMjbwCXYiWceAPJCYrt69z.
+    role: visitante
+    ativo: true
+    criado_em: '2026-09-20T14:58:20.071309+00:00'
+    tentativas_login: 0
+metadados:
+  versao: '1.0'
+  atualizado_em: '2026-09-20T14:58:20.071309+00:00'
