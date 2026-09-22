@@ -7,6 +7,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
+from security.crypto.sensitive_data import validar_input_string
+
 
 class OperacaoAgricolaRequest(BaseModel):
     """
@@ -122,6 +124,16 @@ class OperacaoAgricolaRequest(BaseModel):
         default=None,
         description="ID da gleba (opcional)"
     )
+
+    @field_validator("operador_id", "gleba_id")
+    @classmethod
+    def sanitizar_textos(cls, v: str | None) -> str | None:
+        if v is None:
+            return v
+        valido, resultado = validar_input_string(v, max_length=64)
+        if not valido:
+            raise ValueError(resultado)
+        return resultado
 
     @field_validator("chuva_72h")
     @classmethod

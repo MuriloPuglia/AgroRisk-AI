@@ -21,7 +21,8 @@ class JWTHandler:
         self,
         secret_key: str,
         algorithm: str = "HS256",
-        access_token_expire_minutes: int = 30,
+        access_token_expire_minutes: int = 60,
+        refresh_token_expire_hours: int = 24,
     ):
         """
         Inicializa o gerenciador de JWT.
@@ -29,7 +30,8 @@ class JWTHandler:
         Args:
             secret_key: Chave secreta usada para assinar os tokens.
             algorithm: Algoritmo utilizado para assinar o token.
-            access_token_expire_minutes: Tempo de validade do token.
+            access_token_expire_minutes: Validade do access token (60 min).
+            refresh_token_expire_hours: Validade do refresh token (24 h).
         """
 
         if len(secret_key) < 32:
@@ -42,38 +44,66 @@ class JWTHandler:
         self.access_token_expire = timedelta(
             minutes=access_token_expire_minutes
         )
+        self.refresh_token_expire = timedelta(
+            hours=refresh_token_expire_hours
+        )
 
-    def criar_access_token(self, dados: dict[str, Any]) -> str:
+    def criar_access_token(
+        self,
+        dados: dict[str, Any],
+        expires_delta: timedelta | None = None,
+    ) -> str:
         """
         Cria um access token JWT.
 
         Args:
             dados: Informações do usuário que serão colocadas no token.
+            expires_delta: Sobrescreve a validade padrão (útil em testes).
 
         Returns:
             Token JWT assinado.
         """
 
+        return self._criar_token(
+            dados,
+            tipo="access",
+            expiracao_delta=(
+                expires_delta
+                if expires_delta is not None
+                else self.access_token_expire
+            ),
+        )
+
+    def criar_refresh_token(self, dados: dict[str, Any]) -> str:
+        """Cria um refresh token JWT com validade de 24 horas."""
+
+        return self._criar_token(
+            dados,
+            tipo="refresh",
+            expiracao_delta=self.refresh_token_expire,
+        )
+
+    def _criar_token(
+        self,
+        dados: dict[str, Any],
+        tipo: str,
+        expiracao_delta: timedelta,
+    ) -> str:
         agora = datetime.now(timezone.utc)
-        expiracao = agora + self.access_token_expire
-
         payload = dados.copy()
-
         payload.update(
             {
                 "iat": agora,
-                "exp": expiracao,
-                "type": "access",
+                "exp": agora + expiracao_delta,
+                "type": tipo,
             }
         )
 
-        token = jwt.encode(
+        return jwt.encode(
             payload,
             self.secret_key,
             algorithm=self.algorithm,
         )
-
-        return token
 
     def validar_token(self, token: str) -> dict[str, Any]:
         """

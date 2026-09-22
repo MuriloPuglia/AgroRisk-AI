@@ -64,14 +64,15 @@ class AuthService:
                 detail="Credenciais inválidas.",
             )
 
-        token = self.jwt_handler.criar_access_token(
-            {
-                "sub": str(usuario["id"]),
-                "role": usuario["role"],
-            }
-        )
+        claims = {
+            "sub": str(usuario["id"]),
+            "role": usuario["role"],
+        }
+        access_token = self.jwt_handler.criar_access_token(claims)
+        refresh_token = self.jwt_handler.criar_refresh_token(claims)
 
         return TokenResponse(
-            access_token=token,
+            access_token=access_token,
+            refresh_token=refresh_token,
             token_type="bearer",
         )

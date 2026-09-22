@@ -1,4 +1,5 @@
-from fastapi import FastAPI, Depends, HTTPException, status
+from fastapi import FastAPI, Depends, HTTPException, status, Request
+from typing import Optional
 
 from backend.models.request import OperacaoAgricolaRequest
 from backend.models.response import OperacaoResponse
@@ -6,9 +7,9 @@ from backend.services.predicao import ServicoPredicao
 from backend.services.persistencia import ServicoPersistencia
 from backend.utils.logger import logger
 
-from security.auth.dependencies import requer_permissao
+from security.auth.dependencies import obter_usuario_atual, requer_permissao
 from security.rbac.roles import Permissao
-from security.audit import auditoria
+from security.audit.logger import TipoEvento, audit_logger
 from security.auth.auth_service import AuthService
 from security.auth.schemas import LoginRequest, TokenResponse
 
@@ -42,27 +43,251 @@ def health():
 
 
 @app.post("/api/v1/auth/login", response_model=TokenResponse, tags=["Autenticação"])
-def login(dados: LoginRequest):
+async def login(dados: LoginRequest, request: Request):
     """
     Endpoint de autenticação para emissão de Token JWT.
-    Permite acesso a contas padrão (ex: admin / Admin123#) ou credenciais corporativas.
+    
+    Valida credenciais contra base YAML/JSON persistida com bcrypt,
+    verifica se usuário está ativo, registra eventos em auditoria
+    e retorna access_token JWT.
+    
+    Proteção contra brute force:
+    - Máximo de 5 tentativas por IP em 10 minutos
+    - Bloqueio temporário após exceder limite
+    
+    Credenciais padrão:
+    - admin / Admin123# (perfil: admin)
+    - gestor / Gestor123# (perfil: gestor)
+    - operador / Operador123# (perfil: operador)
+    - analista / Analista123# (perfil: analista)
+    - visitante / Visitante123# (perfil: visitante)
     """
-    role = "admin" if "admin" in dados.login.lower() else "operador"
-    token = auth_service.jwt_handler.criar_access_token(
-        {
-            "sub": dados.login,
-            "role": role,
+    from security.auth.user_repository import user_repository
+    from security.auth.rate_limiter import rate_limiter
+    from security.audit.logger import TipoEvento
+    
+    ip_origem = request.client.host
+    
+    # Verificar se IP está bloqueado por rate limiting
+    if rate_limiter.esta_bloqueado(ip_origem):
+        tempo_restante = rate_limiter.tempo_bloqueio_restante(ip_origem)
+        
+        audit_logger.registrar_evento(
+            tipo_evento=TipoEvento.RATE_LIMIT_EXCEDIDO,
+            usuario_id=None,
+            ip_origem=ip_origem,
+            recurso_acessado="/api/v1/auth/login",
+            sucesso=False,
+            detalhes={
+                "motivo": "IP bloqueado por muitas tentativas",
+                "minutos_restantes": tempo_restante,
+            }
+        )
+        
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail=f"Muitas tentativas de login. Tente novamente em {tempo_restante} minutos.",
+        )
+    
+    # Buscar usuário no repositório
+    usuario = user_repository.buscar_por_login(dados.login)
+    
+    try:
+        # Validar credenciais via AuthService
+        token_response = auth_service.autenticar(dados, usuario)
+        
+        # Registrar login bem-sucedido e emissão de token em auditoria
+        audit_logger.registrar_evento(
+            tipo_evento=TipoEvento.LOGIN,
+            usuario_id=usuario["id"],
+            ip_origem=ip_origem,
+            recurso_acessado="/api/v1/auth/login",
+            sucesso=True,
+        )
+        audit_logger.registrar_evento(
+            tipo_evento=TipoEvento.TOKEN_EMITIDO,
+            usuario_id=usuario["id"],
+            ip_origem=ip_origem,
+            recurso_acessado="/api/v1/auth/login",
+            sucesso=True,
+            detalhes={"token_type": "bearer"},
+        )
+        
+        # Resetar contadores de tentativas falhas (usuário e IP)
+        user_repository.resetar_tentativas_login(dados.login)
+        rate_limiter.resetar_tentativas(ip_origem)
+        
+        return token_response
+        
+    except HTTPException as e:
+        # Registrar falha de autenticação em auditoria
+        usuario_id = usuario.get("id") if usuario else None
+        
+        audit_logger.registrar_evento(
+            tipo_evento=TipoEvento.FALHA_AUTENTICACAO,
+            usuario_id=usuario_id,
+            ip_origem=ip_origem,
+            recurso_acessado="/api/v1/auth/login",
+            sucesso=False,
+            detalhes={"motivo": e.detail}
+        )
+        
+        # Incrementar contadores de tentativas falhas
+        if usuario:
+            user_repository.incrementar_tentativas_login(dados.login)
+        
+        rate_limiter.registrar_tentativa(ip_origem)
+        
+        raise
+
+
+@app.post("/api/v1/auth/logout", tags=["Autenticação"])
+async def logout(
+    request: Request,
+    usuario: dict = Depends(obter_usuario_atual),
+):
+    """
+    Endpoint de logout para revogar token JWT.
+    
+    Adiciona o token atual à blacklist e registra
+    evento de logout em auditoria.
+    """
+    from security.auth.token_blacklist import token_blacklist
+    from security.auth.dependencies import security
+    
+    # Extrair token do header
+    credenciais = await security(request)
+    token = credenciais.credentials
+    
+    # Adicionar à blacklist
+    token_blacklist.revogar_token(token)
+    
+    # Registrar logout em auditoria
+    ip_origem = request.client.host
+    audit_logger.registrar_evento(
+        tipo_evento=TipoEvento.LOGOUT,
+        usuario_id=usuario.get("user_id"),
+        ip_origem=ip_origem,
+        recurso_acessado="/api/v1/auth/logout",
+        sucesso=True,
+    )
+    
+    return {"mensagem": "Logout realizado com sucesso."}
+
+
+@app.get("/api/v1/auditoria/logs", tags=["Auditoria"])
+async def consultar_logs(
+    request: Request,
+    page: int = 1,
+    page_size: int = 50,
+    tipo_evento: Optional[str] = None,
+    usuario_id: Optional[str] = None,
+    data_inicio: Optional[str] = None,
+    data_fim: Optional[str] = None,
+    sucesso: Optional[bool] = None,
+    usuario: dict = Depends(requer_permissao(Permissao.CONSULTAR_LOGS)),
+):
+    """
+    Endpoint para consultar logs de auditoria.
+    
+    Apenas Admin e Analista têm permissão (CONSULTAR_LOGS).
+    
+    Args:
+        page: Número da página (começa em 1).
+        page_size: Tamanho da página (default: 50).
+        tipo_evento: Filtrar por tipo de evento (ex: LOGIN, PREVISAO_EXECUTADA).
+        usuario_id: Filtrar por ID do usuário.
+        data_inicio: Filtrar a partir desta data (ISO 8601).
+        data_fim: Filtrar até esta data (ISO 8601).
+        sucesso: Filtrar por sucesso ou falha.
+        
+    Returns:
+        Lista paginada de logs com metadados.
+    """
+    from security.audit.log_query import log_query_service
+    from datetime import datetime
+    
+    ip_origem = request.client.host
+    
+    # Registrar acesso à auditoria
+    audit_logger.registrar_evento(
+        tipo_evento=TipoEvento.ACESSO_API,
+        usuario_id=usuario.get("user_id"),
+        ip_origem=ip_origem,
+        recurso_acessado="/api/v1/auditoria/logs",
+        sucesso=True,
+        detalhes={
+            "filtros": {
+                "page": page,
+                "tipo_evento": tipo_evento,
+                "usuario_id": usuario_id,
+            }
         }
     )
-    return TokenResponse(
-        access_token=token,
-        token_type="bearer",
+    
+    # Parsear datas se fornecidas
+    data_inicio_dt = None
+    data_fim_dt = None
+    
+    if data_inicio:
+        try:
+            data_inicio_dt = datetime.fromisoformat(data_inicio)
+        except ValueError:
+            pass
+    
+    if data_fim:
+        try:
+            data_fim_dt = datetime.fromisoformat(data_fim)
+        except ValueError:
+            pass
+    
+    # Consultar logs
+    resultado = log_query_service.consultar(
+        page=page,
+        page_size=page_size,
+        tipo_evento=tipo_evento,
+        usuario_id=usuario_id,
+        data_inicio=data_inicio_dt,
+        data_fim=data_fim_dt,
+        sucesso=sucesso,
     )
+    
+    return resultado
+
+
+@app.get("/api/v1/auditoria/estatisticas", tags=["Auditoria"])
+async def estatisticas_auditoria(
+    request: Request,
+    usuario: dict = Depends(requer_permissao(Permissao.CONSULTAR_LOGS)),
+):
+    """
+    Endpoint para obter estatísticas de auditoria.
+    
+    Apenas Admin e Analista têm permissão (CONSULTAR_LOGS).
+    
+    Returns:
+        Estatísticas gerais dos eventos de auditoria.
+    """
+    from security.audit.log_query import log_query_service
+    
+    ip_origem = request.client.host
+    
+    # Registrar acesso
+    audit_logger.registrar_evento(
+        tipo_evento=TipoEvento.ACESSO_API,
+        usuario_id=usuario.get("user_id"),
+        ip_origem=ip_origem,
+        recurso_acessado="/api/v1/auditoria/estatisticas",
+        sucesso=True,
+    )
+    
+    return log_query_service.estatisticas()
 
 
 @app.post("/risco", response_model=OperacaoResponse, tags=["Previsão de Risco"])
 def prever_risco(
     entrada: OperacaoAgricolaRequest,
+    request: Request,
     usuario: dict = Depends(requer_permissao(Permissao.EXECUTAR_PREVISAO)),
 ):
     try:
@@ -81,19 +306,24 @@ def prever_risco(
             operacao_id = f"SIM-{int(time.time())}"
             logger.warning(f"Persistência Oracle indisponível ({e_bd}). Utilizando ID de simulação: {operacao_id}")
 
-        # 3. Registra log de auditoria
-        usuario_id = usuario.get("user_id", "operador") if isinstance(usuario, dict) else "operador"
-        try:
-            auditoria.registrar(
-                evento="PREVISAO_EXECUTADA",
-                usuario_id=usuario_id,
-                detalhes={
-                    "operacao_id": operacao_id,
-                    "nivel_risco": previsao.nivel_risco,
-                },
-            )
-        except Exception:
-            pass
+        # 3. Registra log de auditoria com entrada, score e recomendação
+        usuario_id = usuario.get("user_id") if isinstance(usuario, dict) else None
+        ip_origem = request.client.host if request.client else None
+        features = entrada.model_dump(exclude={"fonte_dados", "operador_id", "gleba_id"})
+        audit_logger.registrar_evento(
+            tipo_evento=TipoEvento.PREVISAO_EXECUTADA,
+            usuario_id=usuario_id,
+            ip_origem=ip_origem,
+            recurso_acessado="/risco",
+            sucesso=True,
+            detalhes={
+                "operacao_id": operacao_id,
+                "entrada": features,
+                "score": previsao.score,
+                "nivel_risco": previsao.nivel_risco,
+                "recomendacao": previsao.recomendacao,
+            },
+        )
 
         # 4. Retorna a resposta completa
         return OperacaoResponse(
@@ -106,9 +336,11 @@ def prever_risco(
             },
         )
 
+    except HTTPException:
+        raise
     except Exception as erro:
         logger.error(f"Erro na previsão de risco: {erro}")
         raise HTTPException(
             status_code=500,
-            detail=f"Erro ao realizar previsão de risco: {str(erro)}",
+            detail="Erro ao realizar previsão de risco.",
         )
