@@ -19,6 +19,7 @@ CREATE TABLE SENSORES_OPERACAO (
     HORA_OPERACAO    NUMBER(2),             -- hora do dia (8-16)
     HIST_ATOLAMENTOS NUMBER(2) DEFAULT 0,   -- ocorrências históricas na área
     FONTE_DADOS      VARCHAR2(10) DEFAULT 'MANUAL', -- MANUAL | IOT | API
+    REGIAO VARCHAR2(100), -- região geográfica da operação
     DATA_COLETA      TIMESTAMP DEFAULT SYSTIMESTAMP,
     NIVEL_RISCO      VARCHAR2(10)           -- BAIXO | MEDIO | ALTO (gerado pelo modelo)
 );
