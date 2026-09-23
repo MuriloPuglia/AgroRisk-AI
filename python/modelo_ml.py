@@ -1,367 +1,1437 @@
-# -*- coding: utf-8 -*-
-"""
-modelo_ml.py
-------------
-Modelo preditivo de risco de atolamento em operações agrícolas.
-Utiliza Random Forest para classificação em 3 níveis: BAIXO / MEDIO / ALTO
-
-Entradas : variáveis ambientais, de solo e operacionais
-Saída    : nivel_risco + score de risco (0-100) + recomendação
-
-Métricas geradas:
-  - Matriz de confusão
-  - Classification report (precision, recall, F1)
-  - Importância das variáveis (feature importance)
-  - Curva de acurácia (treino vs. teste)
-"""
+# python/modelo_ml.py
 
 import os
-import pickle
 import warnings
-import numpy  as np
-import pandas as pd
-import matplotlib
-matplotlib.use("Agg")  # backend sem janela — salva arquivos direto
-import matplotlib.pyplot as plt
-import seaborn as sns
 
-from sklearn.ensemble         import RandomForestClassifier
-from sklearn.model_selection  import train_test_split, cross_val_score
-from sklearn.preprocessing    import LabelEncoder, StandardScaler
-from sklearn.metrics          import (
-    accuracy_score, confusion_matrix,
-    classification_report, ConfusionMatrixDisplay
+import joblib
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import (
+    accuracy_score,
+    classification_report,
+    confusion_matrix,
+    f1_score,
+    matthews_corrcoef,
+    precision_score,
+    recall_score,
+    roc_auc_score,
+    roc_curve,
 )
+from sklearn.model_selection import GridSearchCV, train_test_split
+from sklearn.preprocessing import LabelEncoder, StandardScaler
+from sklearn.pipeline import Pipeline
+
 
 warnings.filterwarnings("ignore")
 
-# ─── Caminhos ──────────────────────────────────────────────────────────────────
 
-BASE_DIR     = os.path.dirname(__file__)
-DATA_PATH    = os.path.join(BASE_DIR, "..", "data",   "dataset_agrorisk.csv")
-MODEL_PATH   = os.path.join(BASE_DIR, "..", "models", "random_forest_agrorisk.pkl")
-ENCODER_PATH = os.path.join(BASE_DIR, "..", "models", "label_encoders.pkl")
-SCALER_PATH  = os.path.join(BASE_DIR, "..", "models", "scaler.pkl")
-PRINTS_DIR   = os.path.join(BASE_DIR, "..", "prints")
+# ============================================================
+# DIRETÓRIOS
+# ============================================================
 
-os.makedirs(os.path.join(BASE_DIR, "..", "models"), exist_ok=True)
-os.makedirs(PRINTS_DIR, exist_ok=True)
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-# ─── 1. Carregamento dos dados ─────────────────────────────────────────────────
+DATA_DIR = os.path.join(BASE_DIR, "data")
+MODEL_DIR = os.path.join(BASE_DIR, "models")
+PRINT_DIR = os.path.join(BASE_DIR, "prints")
 
-print("=" * 60)
-print("  AgroRisk-AI — Modelo Preditivo (Random Forest)")
-print("=" * 60)
+os.makedirs(MODEL_DIR, exist_ok=True)
+os.makedirs(PRINT_DIR, exist_ok=True)
 
-print("\n[1/6] Carregando dataset...")
-df = pd.read_csv(DATA_PATH)
-print(f"  Registros carregados : {len(df)}")
-print(f"  Colunas              : {list(df.columns)}")
 
-# ─── 2. Análise exploratória rápida ───────────────────────────────────────────
+# ============================================================
+# DATASETS
+# ============================================================
 
-print("\n[2/6] Análise exploratória...")
+DATASET_VALIDADO = os.path.join(
+    DATA_DIR,
+    "dataset_agrorisk_validado.csv"
+)
 
-print("\n  Distribuição da variável alvo (nivel_risco):")
-print(df["nivel_risco"].value_counts().to_string(header=False))
+DATASET_ORIGINAL = os.path.join(
+    DATA_DIR,
+    "dataset_agrorisk.csv"
+)
 
-print("\n  Estatísticas descritivas:")
-print(df.describe(include="all").to_string())
 
-# Verificação de nulos
-nulos = df.isnull().sum().sum()
-print(f"\n  Valores nulos: {nulos}")
+# ============================================================
+# FEATURES
+# ============================================================
 
-# Verificação de duplicatas
-duplicatas = df.duplicated().sum()
-print(f"  Registros duplicados: {duplicatas}")
-
-# ─── 3. Pré-processamento ──────────────────────────────────────────────────────
-
-print("\n[3/6] Pré-processamento...")
-
-# Colunas categóricas que precisam de encoding
-colunas_categoricas = ["tipo_solo", "tipo_pneu", "equipamento"]
-
-# Guardar encoders para uso no dashboard / predição futura
-encoders = {}
-df_proc  = df.copy()
-
-for col in colunas_categoricas:
-    le = LabelEncoder()
-    df_proc[col] = le.fit_transform(df_proc[col].astype(str))
-    encoders[col] = le
-    print(f"  Encoding '{col}': {list(le.classes_)}")
-
-# Features e target
-FEATURES = [
-    "chuva_72h", "umidade_solo", "declividade", "distancia_agua",
-    "temperatura", "tipo_solo", "tipo_pneu", "peso_equipamento",
-    "hora_operacao", "historico_atolamentos", "equipamento"
+FEATURES_NUMERICAS = [
+    "chuva_72h",
+    "umidade_solo",
+    "declividade",
+    "distancia_agua",
+    "temperatura",
+    "peso_equipamento",
+    "hora_operacao",
+    "historico_atolamentos",
 ]
+
+FEATURES_CATEGORICAS = [
+    "equipamento",
+    "tipo_solo",
+    "tipo_pneu",
+]
+
+FEATURES = FEATURES_NUMERICAS + FEATURES_CATEGORICAS
+
 TARGET = "nivel_risco"
 
-X = df_proc[FEATURES]
-y = df_proc[TARGET]
 
-# Encoding do target (para métricas)
-le_target = LabelEncoder()
-y_enc = le_target.fit_transform(y)
-encoders["nivel_risco"] = le_target
-print(f"\n  Classes do target: {list(le_target.classes_)}")
-print(f"  Features utilizadas: {FEATURES}")
+# ============================================================
+# SCORER DO GRIDSEARCH
+# ============================================================
 
-# Divisão treino / teste  (80% / 20%)
-X_train, X_test, y_train, y_test = train_test_split(
-    X, y_enc, test_size=0.2, random_state=42, stratify=y_enc
-)
-print(f"\n  Treino: {X_train.shape[0]} amostras")
-print(f"  Teste : {X_test.shape[0]} amostras")
-
-# Normalização (necessário para features numéricas contínuas)
-scaler  = StandardScaler()
-X_train = scaler.fit_transform(X_train)
-X_test  = scaler.transform(X_test)
-
-# ─── 4. Treinamento do Random Forest ──────────────────────────────────────────
-
-print("\n[4/6] Treinando Random Forest...")
-
-modelo = RandomForestClassifier(
-    n_estimators=200,      # 200 árvores
-    max_depth=10,          # profundidade controlada para evitar overfitting
-    min_samples_split=5,
-    min_samples_leaf=2,
-    class_weight="balanced",  # compensa possível desequilíbrio
-    random_state=42,
-    n_jobs=-1
-)
-modelo.fit(X_train, y_train)
-
-# Validação cruzada (5 folds)
-scores_cv = cross_val_score(modelo, X_train, y_train, cv=5, scoring="accuracy")
-print(f"\n  Validação Cruzada (5-fold):")
-print(f"    Acurácia por fold : {[round(s, 4) for s in scores_cv]}")
-print(f"    Média             : {scores_cv.mean():.4f}")
-print(f"    Desvio padrão     : {scores_cv.std():.4f}")
-
-# ─── 5. Avaliação do modelo ────────────────────────────────────────────────────
-
-print("\n[5/6] Avaliando modelo no conjunto de teste...")
-
-y_pred = modelo.predict(X_test)
-
-acuracia = accuracy_score(y_test, y_pred)
-print(f"\n  Acurácia no teste: {acuracia:.4f} ({acuracia*100:.2f}%)")
-
-labels_nome = le_target.classes_
-
-print("\n  Classification Report:")
-print(classification_report(y_test, y_pred, target_names=labels_nome))
-
-# ─── 5a. Matriz de confusão ────────────────────────────────────────────────────
-
-print("\n  Gerando matriz de confusão...")
-
-cm = confusion_matrix(y_test, y_pred)
-
-fig, ax = plt.subplots(figsize=(7, 5))
-disp = ConfusionMatrixDisplay(confusion_matrix=cm, display_labels=labels_nome)
-disp.plot(ax=ax, cmap="Blues", colorbar=False)
-ax.set_title(
-    f"Matriz de Confusão — Random Forest\nAcurácia: {acuracia*100:.1f}%",
-    fontsize=13, pad=12
-)
-plt.tight_layout()
-caminho_cm = os.path.join(PRINTS_DIR, "matriz_confusao.png")
-plt.savefig(caminho_cm, dpi=150)
-plt.close()
-print(f"  Salvo em: {caminho_cm}")
-
-# ─── 5b. Importância das variáveis ────────────────────────────────────────────
-
-print("\n  Gerando gráfico de importância das variáveis...")
-
-importancias = pd.Series(modelo.feature_importances_, index=FEATURES)
-importancias = importancias.sort_values(ascending=True)
-
-fig, ax = plt.subplots(figsize=(8, 6))
-cores = ["#e74c3c" if v > 0.10 else "#3498db" for v in importancias.values]
-importancias.plot(kind="barh", ax=ax, color=cores)
-ax.set_title("Importância das Variáveis — Random Forest", fontsize=13)
-ax.set_xlabel("Importância relativa")
-ax.axvline(0.10, color="red", linestyle="--", alpha=0.5, label="Limiar 10%")
-ax.legend()
-plt.tight_layout()
-caminho_imp = os.path.join(PRINTS_DIR, "importancia_variaveis.png")
-plt.savefig(caminho_imp, dpi=150)
-plt.close()
-print(f"  Salvo em: {caminho_imp}")
-
-# ─── 5c. Correlação entre variáveis numéricas ──────────────────────────────────
-
-print("\n  Gerando mapa de correlação...")
-
-colunas_num = [
-    "chuva_72h", "umidade_solo", "declividade", "distancia_agua",
-    "temperatura", "peso_equipamento", "hora_operacao", "historico_atolamentos",
-    "ocorrencia_atolamento"
-]
-corr = df[colunas_num].corr()
-
-fig, ax = plt.subplots(figsize=(10, 8))
-sns.heatmap(
-    corr, annot=True, fmt=".2f", cmap="RdYlGn",
-    center=0, square=True, linewidths=0.5, ax=ax
-)
-ax.set_title("Mapa de Correlação — Variáveis Numéricas", fontsize=13)
-plt.tight_layout()
-caminho_corr = os.path.join(PRINTS_DIR, "mapa_correlacao.png")
-plt.savefig(caminho_corr, dpi=150)
-plt.close()
-print(f"  Salvo em: {caminho_corr}")
-
-# ─── 5d. Distribuição do risco por tipo de solo ───────────────────────────────
-
-fig, axes = plt.subplots(1, 2, figsize=(12, 5))
-
-# Distribuição geral
-ordem = ["ALTO", "MEDIO", "BAIXO"]
-cores_risco = {"ALTO": "#e74c3c", "MEDIO": "#f39c12", "BAIXO": "#2ecc71"}
-contagem = df["nivel_risco"].value_counts().reindex(ordem)
-contagem.plot(kind="bar", ax=axes[0],
-              color=[cores_risco[n] for n in ordem], edgecolor="white")
-axes[0].set_title("Distribuição Geral do Risco", fontsize=12)
-axes[0].set_xlabel("Nível de Risco")
-axes[0].set_ylabel("Quantidade")
-axes[0].tick_params(axis="x", rotation=0)
-
-# Risco por tipo de solo
-df_pivot = pd.crosstab(df["tipo_solo"], df["nivel_risco"])[ordem]
-df_pivot.plot(kind="bar", ax=axes[1],
-              color=[cores_risco[n] for n in ordem], edgecolor="white")
-axes[1].set_title("Risco por Tipo de Solo", fontsize=12)
-axes[1].set_xlabel("Tipo de Solo")
-axes[1].set_ylabel("Quantidade")
-axes[1].tick_params(axis="x", rotation=0)
-axes[1].legend(title="Nível de Risco")
-
-plt.tight_layout()
-caminho_dist = os.path.join(PRINTS_DIR, "distribuicao_risco.png")
-plt.savefig(caminho_dist, dpi=150)
-plt.close()
-print(f"  Salvo em: {caminho_dist}")
-
-# ─── 6. Salvamento do modelo ───────────────────────────────────────────────────
-
-print("\n[6/6] Salvando modelo, encoders e scaler...")
-
-with open(MODEL_PATH,   "wb") as f:
-    pickle.dump(modelo,   f)
-
-with open(ENCODER_PATH, "wb") as f:
-    pickle.dump(encoders, f)
-
-with open(SCALER_PATH,  "wb") as f:
-    pickle.dump(scaler,   f)
-
-print(f"  Modelo  salvo em: {MODEL_PATH}")
-print(f"  Encoders salvos em: {ENCODER_PATH}")
-print(f"  Scaler  salvo em: {SCALER_PATH}")
-
-# ─── Função de predição reutilizável (usada também pelo dashboard) ─────────────
-
-def calcular_score_risco(modelo, scaler, encoders, entrada: dict) -> dict:
+def f1_alto_scorer(estimator, X, y):
     """
-    Recebe um dicionário com os dados da operação e retorna:
-      - nivel_risco  : BAIXO / MEDIO / ALTO
-      - score        : 0 a 100
-      - recomendacao : texto orientativo para o operador
-      - probabilidades: dict com prob de cada classe
+    Calcula o F1-score exclusivamente da classe ALTO.
+
+    O LabelEncoder utilizado no treinamento transforma:
+        ALTO  -> 0
+        BAIXO -> 1
+        MEDIO -> 2
+
+    Como ALTO é a classe crítica, o GridSearchCV deve
+    selecionar o modelo que maximiza especificamente
+    o F1 dessa classe.
     """
-    FEATURES_PRED = [
-        "chuva_72h", "umidade_solo", "declividade", "distancia_agua",
-        "temperatura", "tipo_solo", "tipo_pneu", "peso_equipamento",
-        "hora_operacao", "historico_atolamentos", "equipamento"
+
+    y_pred = estimator.predict(X)
+
+    # ALTO = classe 0
+    y_alto_real = (y == 0)
+    y_alto_pred = (y_pred == 0)
+
+    return f1_score(
+        y_alto_real,
+        y_alto_pred,
+        zero_division=0
+    )
+
+
+# ============================================================
+# CARREGAR DATASET
+# ============================================================
+
+def carregar_dataset():
+
+    if os.path.exists(DATASET_VALIDADO):
+
+        caminho = DATASET_VALIDADO
+
+        print(
+            f"Dataset utilizado: {caminho}"
+        )
+
+    elif os.path.exists(DATASET_ORIGINAL):
+
+        caminho = DATASET_ORIGINAL
+
+        print(
+            "Dataset validado não encontrado. "
+            "Utilizando dataset original."
+        )
+
+    else:
+
+        raise FileNotFoundError(
+            "Nenhum dataset encontrado."
+        )
+
+    df = pd.read_csv(caminho)
+
+    print(
+        f"Registros carregados: {len(df)}"
+    )
+
+    return df
+
+
+# ============================================================
+# PREPARAÇÃO DOS DADOS
+# ============================================================
+
+def preparar_dados(df):
+
+    colunas_necessarias = FEATURES + [TARGET]
+
+    faltantes = [
+        coluna
+        for coluna in colunas_necessarias
+        if coluna not in df.columns
     ]
 
-    le_target  = encoders["nivel_risco"]
-    le_solo    = encoders["tipo_solo"]
-    le_pneu    = encoders["tipo_pneu"]
-    le_equip   = encoders["equipamento"]
+    if faltantes:
 
-    row = {
-        "chuva_72h":              entrada["chuva_72h"],
-        "umidade_solo":           entrada["umidade_solo"],
-        "declividade":            entrada["declividade"],
-        "distancia_agua":         entrada["distancia_agua"],
-        "temperatura":            entrada["temperatura"],
-        "tipo_solo":              le_solo.transform([entrada["tipo_solo"]])[0],
-        "tipo_pneu":              le_pneu.transform([entrada["tipo_pneu"]])[0],
-        "peso_equipamento":       entrada["peso_equipamento"],
-        "hora_operacao":          entrada["hora_operacao"],
-        "historico_atolamentos":  entrada["historico_atolamentos"],
-        "equipamento":            le_equip.transform([entrada["equipamento"]])[0],
+        raise ValueError(
+            f"Colunas obrigatórias ausentes: {faltantes}"
+        )
+
+    df = df.copy()
+
+    X = df[FEATURES].copy()
+
+    y = (
+        df[TARGET]
+        .astype(str)
+        .str.upper()
+    )
+
+    # --------------------------------------------------------
+    # NUMÉRICAS
+    # --------------------------------------------------------
+
+    for coluna in FEATURES_NUMERICAS:
+
+        X[coluna] = pd.to_numeric(
+            X[coluna],
+            errors="coerce"
+        )
+
+    # --------------------------------------------------------
+    # IMPUTAÇÃO NUMÉRICA
+    # --------------------------------------------------------
+
+    for coluna in FEATURES_NUMERICAS:
+
+        if X[coluna].isna().any():
+
+            mediana = X[coluna].median()
+
+            if pd.isna(mediana):
+                mediana = 0
+
+            X[coluna] = X[coluna].fillna(
+                mediana
+            )
+
+    # --------------------------------------------------------
+    # CATEGÓRICAS
+    # --------------------------------------------------------
+
+    for coluna in FEATURES_CATEGORICAS:
+
+        X[coluna] = (
+            X[coluna]
+            .fillna("desconhecido")
+            .astype(str)
+        )
+
+    # --------------------------------------------------------
+    # ENCODERS
+    # --------------------------------------------------------
+
+    encoders = {}
+
+    for coluna in FEATURES_CATEGORICAS:
+
+        encoder = LabelEncoder()
+
+        X[coluna] = encoder.fit_transform(
+            X[coluna].astype(str)
+        )
+
+        encoders[coluna] = encoder
+
+    # --------------------------------------------------------
+    # TARGET
+    # --------------------------------------------------------
+
+    target_encoder = LabelEncoder()
+
+    y_encoded = target_encoder.fit_transform(y)
+
+    print("\nClasses encontradas:")
+
+    for classe, codigo in zip(
+        target_encoder.classes_,
+        range(len(target_encoder.classes_))
+    ):
+
+        print(
+            f"  {classe}: {codigo}"
+        )
+
+    return (
+        X,
+        y_encoded,
+        encoders,
+        target_encoder
+    )
+
+
+# ============================================================
+# ANÁLISE DE ERROS
+# ============================================================
+
+def gerar_analise_erros(
+    df_teste,
+    y_true,
+    y_pred,
+    target_encoder,
+    X_teste,
+    importancias
+):
+
+    nomes_classes = target_encoder.classes_
+
+    y_true_nome = target_encoder.inverse_transform(
+        y_true
+    )
+
+    y_pred_nome = target_encoder.inverse_transform(
+        y_pred
+    )
+
+    resultado = df_teste.copy()
+
+    resultado["real"] = y_true_nome
+    resultado["previsto"] = y_pred_nome
+
+    # --------------------------------------------------------
+    # FALSOS BAIXO
+    # --------------------------------------------------------
+
+    falsos_baixos = resultado[
+        (resultado["real"] == "ALTO") &
+        (resultado["previsto"] == "BAIXO")
+    ].copy()
+
+    # --------------------------------------------------------
+    # FALSOS ALTO
+    # --------------------------------------------------------
+
+    falsos_altos = resultado[
+        (resultado["real"] != "ALTO") &
+        (resultado["previsto"] == "ALTO")
+    ].copy()
+
+    # --------------------------------------------------------
+    # SALVAR CASOS
+    # --------------------------------------------------------
+
+    caminho_fb = os.path.join(
+        PRINT_DIR,
+        "falsos_baixos.csv"
+    )
+
+    caminho_fa = os.path.join(
+        PRINT_DIR,
+        "falsos_altos.csv"
+    )
+
+    falsos_baixos.to_csv(
+        caminho_fb,
+        index=False,
+        encoding="utf-8-sig"
+    )
+
+    falsos_altos.to_csv(
+        caminho_fa,
+        index=False,
+        encoding="utf-8-sig"
+    )
+
+    # --------------------------------------------------------
+    # TOP FEATURES
+    # --------------------------------------------------------
+
+    top_features = (
+        importancias
+        .sort_values(
+            "importancia",
+            ascending=False
+        )
+        .head(5)
+    )
+
+    linhas = []
+
+    linhas.append(
+        "# Análise de Erros do Modelo\n"
+    )
+
+    # --------------------------------------------------------
+    # FALSOS BAIXO
+    # --------------------------------------------------------
+
+    linhas.append(
+        "## 1. Falsos BAIXO\n"
+    )
+
+    linhas.append(
+        f"Quantidade encontrada: **{len(falsos_baixos)}**.\n"
+    )
+
+    if len(falsos_baixos) > 0:
+
+        linhas.append(
+            "Esses casos representam operações classificadas "
+            "como BAIXO pelo modelo, mas cujo risco real era ALTO.\n"
+        )
+
+        linhas.append(
+            "Casos encontrados:\n"
+        )
+
+        colunas_exibir = [
+            coluna
+            for coluna in [
+                "id",
+                "equipamento",
+                "tipo_solo",
+                "tipo_pneu",
+                "chuva_72h",
+                "umidade_solo",
+                "declividade",
+                "distancia_agua",
+                "temperatura",
+                "peso_equipamento",
+                "historico_atolamentos"
+            ]
+            if coluna in falsos_baixos.columns
+        ]
+
+        linhas.append(
+            falsos_baixos[
+                colunas_exibir
+            ].to_string(index=False)
+        )
+
+        linhas.append("\n")
+
+    else:
+
+        linhas.append(
+            "Nenhum falso BAIXO foi encontrado no conjunto "
+            "de teste. Portanto, não existem casos individuais "
+            "para detalhamento nesta execução.\n"
+        )
+
+    # --------------------------------------------------------
+    # FALSOS ALTO
+    # --------------------------------------------------------
+
+    linhas.append(
+        "## 2. Falsos ALTO\n"
+    )
+
+    linhas.append(
+        f"Quantidade encontrada: **{len(falsos_altos)}**.\n"
+    )
+
+    if len(falsos_altos) > 0:
+
+        linhas.append(
+            "Esses casos representam operações classificadas "
+            "como ALTO pelo modelo, mas cujo risco real era "
+            "MEDIO ou BAIXO.\n"
+        )
+
+        linhas.append(
+            "Casos encontrados:\n"
+        )
+
+        colunas_exibir = [
+            coluna
+            for coluna in [
+                "id",
+                "equipamento",
+                "tipo_solo",
+                "tipo_pneu",
+                "chuva_72h",
+                "umidade_solo",
+                "declividade",
+                "distancia_agua",
+                "temperatura",
+                "peso_equipamento",
+                "historico_atolamentos"
+            ]
+            if coluna in falsos_altos.columns
+        ]
+
+        linhas.append(
+            falsos_altos[
+                colunas_exibir
+            ].to_string(index=False)
+        )
+
+        linhas.append("\n")
+
+    else:
+
+        linhas.append(
+            "Nenhum falso ALTO foi encontrado no conjunto "
+            "de teste. Portanto, não existem casos individuais "
+            "para detalhamento nesta execução.\n"
+        )
+
+    # --------------------------------------------------------
+    # FEATURES
+    # --------------------------------------------------------
+
+    linhas.append(
+        "## 3. Variáveis mais relevantes para o modelo\n"
+    )
+
+    linhas.append(
+        "A importância das features abaixo representa a "
+        "contribuição relativa utilizada pelo Random Forest "
+        "para as decisões do modelo. Não deve ser interpretada "
+        "como causalidade.\n"
+    )
+
+    for _, linha in top_features.iterrows():
+
+        linhas.append(
+            f"- **{linha['feature']}**: "
+            f"{linha['importancia']:.4f}\n"
+        )
+
+    # --------------------------------------------------------
+    # AÇÕES
+    # --------------------------------------------------------
+
+    linhas.append(
+        "\n## 4. Ações recomendadas para redução de erros\n"
+    )
+
+    linhas.append(
+        "1. Avaliar a calibração das probabilidades do modelo "
+        "com dados reais de campo antes de alterar o limiar "
+        "de alerta crítico.\n"
+    )
+
+    linhas.append(
+        "2. Monitorar especialmente as variáveis de maior "
+        "importância, principalmente distância da água, "
+        "umidade do solo, declividade e chuva acumulada.\n"
+    )
+
+    linhas.append(
+        "3. Considerar novas features relacionadas ao contexto "
+        "da operação, como histórico temporal mais detalhado, "
+        "condição meteorológica no momento da operação e "
+        "características adicionais do terreno.\n"
+    )
+
+    linhas.append(
+        "4. Reavaliar o modelo periodicamente conforme novos "
+        "dados reais sejam incorporados ao conjunto de treinamento.\n"
+    )
+
+    linhas.append(
+        "5. Caso dados reais revelem falsos BAIXO recorrentes, "
+        "testar pós-processamento com limiar de probabilidade "
+        "mais conservador para a classe ALTO.\n"
+    )
+
+    caminho_relatorio = os.path.join(
+        PRINT_DIR,
+        "analise_erros.md"
+    )
+
+    with open(
+        caminho_relatorio,
+        "w",
+        encoding="utf-8"
+    ) as arquivo:
+
+        arquivo.write(
+            "\n".join(linhas)
+        )
+
+    print(
+        f"\nAnálise de erros salva em: "
+        f"{caminho_relatorio}"
+    )
+
+    print(
+        f"Falsos BAIXO: {len(falsos_baixos)}"
+    )
+
+    print(
+        f"Falsos ALTO: {len(falsos_altos)}"
+    )
+
+    return (
+        falsos_baixos,
+        falsos_altos
+    )
+
+
+# ============================================================
+# TREINAMENTO
+# ============================================================
+
+def treinar_modelo():
+
+    print("\n" + "=" * 70)
+    print("TREINAMENTO DO MODELO RANDOM FOREST")
+    print("=" * 70)
+
+    df = carregar_dataset()
+
+    (
+        X,
+        y,
+        encoders,
+        target_encoder
+    ) = preparar_dados(df)
+
+    print(
+        f"\nQuantidade de features utilizadas: "
+        f"{len(FEATURES)}"
+    )
+
+    print(
+        f"Features: {FEATURES}"
+    )
+
+    # --------------------------------------------------------
+    # TRAIN / TEST
+    # --------------------------------------------------------
+
+    (
+        X_train,
+        X_test,
+        y_train,
+        y_test,
+        df_train,
+        df_test
+    ) = train_test_split(
+        X,
+        y,
+        df,
+        test_size=0.20,
+        random_state=42,
+        stratify=y
+    )
+
+    print(
+        f"\nTreino: {len(X_train)} registros"
+    )
+
+    print(
+        f"Teste: {len(X_test)} registros"
+    )
+
+    # --------------------------------------------------------
+    # PIPELINE
+    # --------------------------------------------------------
+
+    pipeline = Pipeline(
+        steps=[
+            (
+                "scaler",
+                StandardScaler()
+            ),
+            (
+                "modelo",
+                RandomForestClassifier(
+                    random_state=42,
+                    n_jobs=-1
+                )
+            )
+        ]
+    )
+
+    # --------------------------------------------------------
+    # GRIDSEARCH
+    # --------------------------------------------------------
+
+    param_grid = {
+
+        "modelo__n_estimators": [
+            100,
+            200,
+            300
+        ],
+
+        "modelo__max_depth": [
+            5,
+            10,
+            15,
+            None
+        ],
+
+        "modelo__min_samples_split": [
+            2,
+            5,
+            10
+        ],
+
+        "modelo__min_samples_leaf": [
+            1,
+            2,
+            4
+        ],
+
+        "modelo__class_weight": [
+            "balanced",
+            "balanced_subsample",
+            None
+        ]
     }
 
-    X_pred = scaler.transform([list(row[f] for f in FEATURES_PRED)])
+    total_combinacoes = (
+        3 * 4 * 3 * 3 * 3
+    )
 
-    classe_enc = modelo.predict(X_pred)[0]
-    proba      = modelo.predict_proba(X_pred)[0]
+    print(
+        f"\nGridSearchCV:"
+        f" {total_combinacoes} combinações"
+        f" × 5 folds"
+    )
 
-    nivel  = le_target.inverse_transform([classe_enc])[0]
-    probs  = {le_target.inverse_transform([i])[0]: round(float(p) * 100, 1)
-              for i, p in enumerate(proba)}
+    grid = GridSearchCV(
+        estimator=pipeline,
+        param_grid=param_grid,
+        scoring=f1_alto_scorer,
+        cv=5,
+        n_jobs=-1,
+        verbose=1,
+        refit=True
+    )
 
-    # Score 0-100: ponderação das probabilidades por peso de risco
-    pesos = {"BAIXO": 0, "MEDIO": 50, "ALTO": 100}
-    score = sum(probs[k] / 100 * pesos[k] for k in probs)
-    score = round(score, 1)
+    grid.fit(
+        X_train,
+        y_train
+    )
 
-    # Recomendações por nível
-    recomendacoes = {
-        "ALTO": (
-            "[RISCO ALTO] Operacao nao recomendada. "
-            "Solo saturado e/ou proximidade critica de corpos d'agua detectada. "
-            "Suspenda as atividades ate melhora das condicoes climaticas."
+    modelo_final = grid.best_estimator_
+
+    print(
+        "\nMelhores hiperparâmetros:"
+    )
+
+    print(
+        grid.best_params_
+    )
+
+    print(
+        f"\nMelhor F1-ALTO no CV: "
+        f"{grid.best_score_:.4f}"
+    )
+
+    # --------------------------------------------------------
+    # MELHORES PARÂMETROS
+    # --------------------------------------------------------
+
+    melhores_params = pd.DataFrame(
+        [
+            {
+                "parametro": chave,
+                "valor": valor
+            }
+            for chave, valor in grid.best_params_.items()
+        ]
+    )
+
+    melhores_params.loc[
+        len(melhores_params)
+    ] = [
+        "f1_alto_cv",
+        grid.best_score_
+    ]
+
+    melhores_params.to_csv(
+        os.path.join(
+            PRINT_DIR,
+            "melhores_hiperparametros.csv"
         ),
-        "MEDIO": (
-            "[RISCO MEDIO] Prossiga com cautela. "
-            "Monitore umidade do solo e reduza velocidade em areas inclinadas. "
-            "Prefira pneus de esteira ou alta flutuacao."
+        index=False,
+        encoding="utf-8-sig"
+    )
+
+    # --------------------------------------------------------
+    # PREDIÇÃO
+    # --------------------------------------------------------
+
+    y_pred = modelo_final.predict(
+        X_test
+    )
+
+    y_proba = modelo_final.predict_proba(
+        X_test
+    )
+
+    # --------------------------------------------------------
+    # MÉTRICAS
+    # --------------------------------------------------------
+
+    accuracy = accuracy_score(
+        y_test,
+        y_pred
+    )
+
+    mcc = matthews_corrcoef(
+        y_test,
+        y_pred
+    )
+
+    nomes_classes = target_encoder.classes_
+
+    relatorio = classification_report(
+        y_test,
+        y_pred,
+        target_names=nomes_classes,
+        output_dict=True,
+        zero_division=0
+    )
+
+    # --------------------------------------------------------
+    # MÉTRICAS ALTO
+    # --------------------------------------------------------
+
+    if "ALTO" in nomes_classes:
+
+        indice_alto = list(
+            nomes_classes
+        ).index("ALTO")
+
+        recall_alto = recall_score(
+            y_test,
+            y_pred,
+            labels=[indice_alto],
+            average="macro",
+            zero_division=0
+        )
+
+        f1_alto = f1_score(
+            y_test,
+            y_pred,
+            labels=[indice_alto],
+            average="macro",
+            zero_division=0
+        )
+
+        precision_alto = precision_score(
+            y_test,
+            y_pred,
+            labels=[indice_alto],
+            average="macro",
+            zero_division=0
+        )
+
+    else:
+
+        recall_alto = 0
+        f1_alto = 0
+        precision_alto = 0
+
+    print("\n" + "=" * 70)
+    print("MÉTRICAS")
+    print("=" * 70)
+
+    print(
+        f"Acurácia: {accuracy:.4f}"
+    )
+
+    print(
+        f"Precision ALTO: {precision_alto:.4f}"
+    )
+
+    print(
+        f"Recall ALTO: {recall_alto:.4f}"
+    )
+
+    print(
+        f"F1 ALTO: {f1_alto:.4f}"
+    )
+
+    print(
+        f"MCC: {mcc:.4f}"
+    )
+
+    print("\nClassification Report:")
+
+    print(
+        classification_report(
+            y_test,
+            y_pred,
+            target_names=nomes_classes,
+            zero_division=0
+        )
+    )
+
+    # --------------------------------------------------------
+    # SALVAR MÉTRICAS
+    # --------------------------------------------------------
+
+    linhas_metricas = []
+
+    for classe in nomes_classes:
+
+        linhas_metricas.append(
+            {
+                "metrica": "precision",
+                "classe": classe,
+                "valor": relatorio[classe]["precision"]
+            }
+        )
+
+        linhas_metricas.append(
+            {
+                "metrica": "recall",
+                "classe": classe,
+                "valor": relatorio[classe]["recall"]
+            }
+        )
+
+        linhas_metricas.append(
+            {
+                "metrica": "f1",
+                "classe": classe,
+                "valor": relatorio[classe]["f1-score"]
+            }
+        )
+
+    linhas_metricas.extend(
+        [
+            {
+                "metrica": "accuracy",
+                "classe": "GERAL",
+                "valor": accuracy
+            },
+            {
+                "metrica": "mcc",
+                "classe": "GERAL",
+                "valor": mcc
+            },
+            {
+                "metrica": "recall",
+                "classe": "ALTO",
+                "valor": recall_alto
+            },
+            {
+                "metrica": "f1",
+                "classe": "ALTO",
+                "valor": f1_alto
+            },
+            {
+                "metrica": "f1_cv",
+                "classe": "ALTO",
+                "valor": grid.best_score_
+            }
+        ]
+    )
+
+    metricas_df = pd.DataFrame(
+        linhas_metricas
+    )
+
+    metricas_df.to_csv(
+        os.path.join(
+            PRINT_DIR,
+            "metricas_modelo.csv"
         ),
-        "BAIXO": (
-            "[RISCO BAIXO] Condicoes favoraveis para operacao. "
-            "Mantenha monitoramento padrao e verifique historico da area."
+        index=False,
+        encoding="utf-8-sig"
+    )
+
+    # --------------------------------------------------------
+    # MATRIZ DE CONFUSÃO
+    # --------------------------------------------------------
+
+    cm = confusion_matrix(
+        y_test,
+        y_pred
+    )
+
+    plt.figure(
+        figsize=(7, 6)
+    )
+
+    plt.imshow(cm)
+
+    plt.title(
+        "Matriz de Confusão - Random Forest"
+    )
+
+    plt.xlabel(
+        "Classe Predita"
+    )
+
+    plt.ylabel(
+        "Classe Real"
+    )
+
+    plt.xticks(
+        range(len(nomes_classes)),
+        nomes_classes
+    )
+
+    plt.yticks(
+        range(len(nomes_classes)),
+        nomes_classes
+    )
+
+    for i in range(
+        len(nomes_classes)
+    ):
+
+        for j in range(
+            len(nomes_classes)
+        ):
+
+            plt.text(
+                j,
+                i,
+                cm[i, j],
+                ha="center",
+                va="center"
+            )
+
+    plt.tight_layout()
+
+    plt.savefig(
+        os.path.join(
+            PRINT_DIR,
+            "matriz_confusao.png"
         ),
-    }
+        dpi=150
+    )
+
+    plt.close()
+
+    # --------------------------------------------------------
+    # ROC AUC
+    # --------------------------------------------------------
+
+    y_test_bin = np.zeros(
+        (
+            len(y_test),
+            len(nomes_classes)
+        )
+    )
+
+    for i, classe in enumerate(y_test):
+
+        y_test_bin[i, classe] = 1
+
+    auc_geral = roc_auc_score(
+        y_test_bin,
+        y_proba,
+        multi_class="ovr",
+        average="macro"
+    )
+
+    roc_metricas = []
+
+    plt.figure(
+        figsize=(8, 6)
+    )
+
+    for i, classe in enumerate(
+        nomes_classes
+    ):
+
+        if len(
+            np.unique(y_test_bin[:, i])
+        ) < 2:
+
+            continue
+
+        fpr, tpr, _ = roc_curve(
+            y_test_bin[:, i],
+            y_proba[:, i]
+        )
+
+        auc_classe = roc_auc_score(
+            y_test_bin[:, i],
+            y_proba[:, i]
+        )
+
+        roc_metricas.append(
+            {
+                "classe": classe,
+                "auc": auc_classe
+            }
+        )
+
+        plt.plot(
+            fpr,
+            tpr,
+            label=f"{classe} AUC={auc_classe:.4f}"
+        )
+
+    plt.plot(
+        [0, 1],
+        [0, 1],
+        linestyle="--"
+    )
+
+    plt.xlabel(
+        "False Positive Rate"
+    )
+
+    plt.ylabel(
+        "True Positive Rate"
+    )
+
+    plt.title(
+        "ROC AUC - One-vs-Rest"
+    )
+
+    plt.legend()
+
+    plt.tight_layout()
+
+    plt.savefig(
+        os.path.join(
+            PRINT_DIR,
+            "roc_auc.png"
+        ),
+        dpi=150
+    )
+
+    plt.close()
+
+    roc_metricas.append(
+        {
+            "classe": "MACRO_OVR",
+            "auc": auc_geral
+        }
+    )
+
+    pd.DataFrame(
+        roc_metricas
+    ).to_csv(
+        os.path.join(
+            PRINT_DIR,
+            "roc_auc_metricas.csv"
+        ),
+        index=False,
+        encoding="utf-8-sig"
+    )
+
+    print(
+        f"\nROC AUC macro OVR: "
+        f"{auc_geral:.4f}"
+    )
+
+    # --------------------------------------------------------
+    # IMPORTÂNCIA DAS FEATURES
+    # --------------------------------------------------------
+
+    modelo_rf = modelo_final.named_steps[
+        "modelo"
+    ]
+
+    importancias = pd.DataFrame(
+        {
+            "feature": FEATURES,
+            "importancia": (
+                modelo_rf.feature_importances_
+            )
+        }
+    ).sort_values(
+        "importancia",
+        ascending=False
+    )
+
+    importancias.to_csv(
+        os.path.join(
+            PRINT_DIR,
+            "feature_importance.csv"
+        ),
+        index=False,
+        encoding="utf-8-sig"
+    )
+
+    print("\nImportância das features:")
+
+    print(
+        importancias.to_string(
+            index=False
+        )
+    )
+
+    # --------------------------------------------------------
+    # ANÁLISE DE ERROS
+    # --------------------------------------------------------
+
+    gerar_analise_erros(
+        df_teste=df_test,
+        y_true=y_test,
+        y_pred=y_pred,
+        target_encoder=target_encoder,
+        X_teste=X_test,
+        importancias=importancias
+    )
+
+    # --------------------------------------------------------
+    # SALVAR MODELO
+    # --------------------------------------------------------
+
+    caminho_modelo = os.path.join(
+        MODEL_DIR,
+        "modelo_random_forest.pkl"
+    )
+
+    joblib.dump(
+        modelo_final,
+        caminho_modelo
+    )
+
+    joblib.dump(
+        encoders,
+        os.path.join(
+            MODEL_DIR,
+            "encoders.pkl"
+        )
+    )
+
+    joblib.dump(
+        target_encoder,
+        os.path.join(
+            MODEL_DIR,
+            "target_encoder.pkl"
+        )
+    )
+
+    scaler = modelo_final.named_steps[
+        "scaler"
+    ]
+
+    joblib.dump(
+        scaler,
+        os.path.join(
+            MODEL_DIR,
+            "scaler.pkl"
+        )
+    )
+
+    print(
+        f"\nModelo salvo em: "
+        f"{caminho_modelo}"
+    )
 
     return {
-        "nivel_risco":   nivel,
-        "score":         score,
-        "probabilidades": probs,
-        "recomendacao":  recomendacoes[nivel],
+        "modelo": modelo_final,
+        "encoders": encoders,
+        "target_encoder": target_encoder,
+        "accuracy": accuracy,
+        "recall_alto": recall_alto,
+        "f1_alto": f1_alto,
+        "mcc": mcc,
+        "roc_auc": auc_geral
     }
 
 
-# ─── Teste rápido da função de predição ───────────────────────────────────────
+# ============================================================
+# INFERÊNCIA
+# ============================================================
 
-print("\n--- Teste de predicao ---")
-exemplo_alto = {
-    "chuva_72h": 92, "umidade_solo": 88, "declividade": 15,
-    "distancia_agua": 45, "temperatura": 27, "tipo_solo": "argiloso",
-    "tipo_pneu": "padrao", "peso_equipamento": 13000,
-    "hora_operacao": 10, "historico_atolamentos": 4,
-    "equipamento": "Trator"
-}
-resultado = calcular_score_risco(modelo, scaler, encoders, exemplo_alto)
-print(f"  Entrada  : {exemplo_alto}")
-print(f"  Nível    : {resultado['nivel_risco']}")
-print(f"  Score    : {resultado['score']}/100")
-print(f"  Probs    : {resultado['probabilidades']}")
-print(f"  Rec.     : {resultado['recomendacao']}")
+def calcular_score_risco(
+    modelo,
+    encoders,
+    target_encoder,
+    dados
+):
 
-print("\n" + "=" * 60)
-print("  Treinamento concluído com sucesso!")
-print("  Arquivos gerados em /prints e /models")
-print("=" * 60)
+    dados = dados.copy()
+
+    # --------------------------------------------------------
+    # CATEGÓRICAS
+    # --------------------------------------------------------
+
+    for coluna in FEATURES_CATEGORICAS:
+
+        encoder = encoders[coluna]
+
+        valor = str(
+            dados[coluna]
+        )
+
+        if valor not in encoder.classes_:
+
+            raise ValueError(
+                f"Valor desconhecido para "
+                f"{coluna}: {valor}"
+            )
+
+        dados[coluna] = encoder.transform(
+            [valor]
+        )[0]
+
+    # --------------------------------------------------------
+    # NUMÉRICAS
+    # --------------------------------------------------------
+
+    for coluna in FEATURES_NUMERICAS:
+
+        dados[coluna] = pd.to_numeric(
+            dados[coluna],
+            errors="coerce"
+        )
+
+    X = pd.DataFrame(
+        [dados[FEATURES].values],
+        columns=FEATURES
+    )
+
+    probabilidades = modelo.predict_proba(
+        X
+    )[0]
+
+    classes_modelo = (
+        target_encoder.classes_
+    )
+
+    probabilidades_por_classe = {
+        classe: prob
+        for classe, prob
+        in zip(
+            classes_modelo,
+            probabilidades
+        )
+    }
+
+    prob_alto = probabilidades_por_classe.get(
+        "ALTO",
+        0
+    )
+
+    prob_medio = probabilidades_por_classe.get(
+        "MEDIO",
+        0
+    )
+
+    prob_baixo = probabilidades_por_classe.get(
+        "BAIXO",
+        0
+    )
+
+    # --------------------------------------------------------
+    # LIMIAR CRÍTICO
+    # --------------------------------------------------------
+
+    if prob_alto >= 0.60:
+
+        nivel_risco = "ALTO"
+
+    else:
+
+        classe_predita = classes_modelo[
+            np.argmax(probabilidades)
+        ]
+
+        nivel_risco = classe_predita
+
+    # --------------------------------------------------------
+    # SCORE
+    # --------------------------------------------------------
+
+    score = (
+        prob_alto * 100
+        + prob_medio * 50
+        + prob_baixo * 15
+    )
+
+    score = round(
+        float(score),
+        2
+    )
+
+    # --------------------------------------------------------
+    # RECOMENDAÇÃO
+    # --------------------------------------------------------
+
+    if nivel_risco == "ALTO":
+
+        recomendacao = (
+            "[RISCO ALTO] "
+            "Operacao nao recomendada. "
+            "Suspenda as atividades."
+        )
+
+    elif nivel_risco == "MEDIO":
+
+        recomendacao = (
+            "[RISCO MEDIO] "
+            "Operacao requer avaliacao "
+            "das condicoes."
+        )
+
+    else:
+
+        recomendacao = (
+            "[RISCO BAIXO] "
+            "Operacao dentro das condicoes "
+            "avaliadas pelo modelo."
+        )
+
+    return {
+        "nivel_risco": nivel_risco,
+        "score_risco": score,
+        "prob_alto": round(
+            float(prob_alto),
+            4
+        ),
+        "prob_medio": round(
+            float(prob_medio),
+            4
+        ),
+        "prob_baixo": round(
+            float(prob_baixo),
+            4
+        ),
+        "recomendacao": recomendacao
+    }
+
+
+# ============================================================
+# EXECUÇÃO
+# ============================================================
+
+if __name__ == "__main__":
+
+    resultado = treinar_modelo()
+
+    print("\n" + "=" * 70)
+    print("TREINAMENTO CONCLUÍDO")
+    print("=" * 70)
+
+    print(
+        f"Acurácia: "
+        f"{resultado['accuracy']:.4f}"
+    )
+
+    print(
+        f"Recall ALTO: "
+        f"{resultado['recall_alto']:.4f}"
+    )
+
+    print(
+        f"F1 ALTO: "
+        f"{resultado['f1_alto']:.4f}"
+    )
+
+    print(
+        f"MCC: "
+        f"{resultado['mcc']:.4f}"
+    )
+
+    print(
+        f"ROC AUC: "
+        f"{resultado['roc_auc']:.4f}"
+    )
+
+    print(
+        "\nArtefatos gerados em:"
+    )
+
+    print(
+        f"  {MODEL_DIR}"
+    )
+
+    print(
+        f"  {PRINT_DIR}"
+    )
