@@ -32,7 +32,7 @@ class APIClientBase:
     def __init__(
         self,
         base_url: str,
-        timeout: int = 15,
+        timeout: tuple[int, int] = (10, 30),
         max_retries: int = 3,
         retry_delay: float = 1.0,
         cache_ttl_minutes: int = 30,
