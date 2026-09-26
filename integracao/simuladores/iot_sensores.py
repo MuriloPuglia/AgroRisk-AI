@@ -154,6 +154,7 @@ class SimuladorIoT:
                 "chuva_72h": 70.0,
                 "declividade": 10.0,
                 "distancia_agua": 98.0,
+                "precisao_m": 4.0,
                 "hora": 12,
                 "historico": 3,
             }
@@ -214,6 +215,7 @@ class SimuladorIoT:
                 "latitude": latitude,
                 "longitude": longitude,
                 "distancia_agua": 98.0,
+                "precisao_m": 4.0,
             }
         else:
             gps = self.ler_gps(latitude, longitude, params["distancia_agua"])
