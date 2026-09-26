@@ -264,7 +264,7 @@ class TestRateLimit(unittest.TestCase):
     
     def test_rate_limit_brute_force(self):
         """Testa que rate limit bloqueia após muitas tentativas."""
-        ip_teste = "127.0.0.1"
+        ip_teste = "testclient"
         
         # Resetar rate limiter
         rate_limiter.resetar_tentativas(ip_teste)
