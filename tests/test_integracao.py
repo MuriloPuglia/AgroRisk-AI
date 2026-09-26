@@ -59,6 +59,16 @@ class TestSimulador(unittest.TestCase):
         self.assertGreaterEqual(dados["distancia_agua"], 390)
         self.assertLessEqual(dados["chuva_72h"], 36)
 
+    def test_sensor_solar(self):
+        simulador = SimuladorIoT(seed=42)
+
+        noite = simulador.ler_sensor_solar(22)
+        meio_dia = simulador.ler_sensor_solar(12)
+
+        self.assertEqual(noite, 0.0)
+        self.assertGreater(meio_dia, 900.0)
+        self.assertLessEqual(meio_dia, 1030.0)
+
 
 class TestValidador(unittest.TestCase):
     def test_payload_valido(self):
