@@ -78,8 +78,18 @@ class SimuladorIoT:
         return round(temperatura, 1)
 
     def ler_sensor_declividade(self, declividade_real: float) -> float:
-        leitura = declividade_real + random.uniform(-0.5, 0.5)
-        return round(max(0.0, leitura), 1)
+        """Simula declividade com distribuição Weibull."""
+
+        # Gera uma amostra Weibull com maior concentração em valores baixos.
+        amostra = random.weibullvariate(4.0, 1.5)
+
+        # Combina a característica do terreno com a distribuição do sensor.
+        leitura = (declividade_real * 0.5) + (amostra * 0.5)
+
+        # Ruído pequeno de medição.
+        leitura += random.uniform(-0.5, 0.5)
+
+        return round(min(20.0, max(0.0, leitura)), 1)
 
     def ler_gps(
         self,
