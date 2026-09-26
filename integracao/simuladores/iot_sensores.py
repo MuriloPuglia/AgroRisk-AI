@@ -72,11 +72,38 @@ class SimuladorIoT:
     def _telemetria(self, equipamento: str) -> Dict:
         return self.equipamentos.ler_telemetria(equipamento)
 
+    def _gerar_chuva(self, cenario: Cenario) -> float:
+        """Gera chuva usando distribuição Gamma parametrizada por cenário."""
+
+        faixas = {
+            "critico": (80.0, 100.0),
+            "moderado": (40.0, 75.0),
+            "seguro": (0.0, 35.0),
+            "aleatorio": (0.0, 100.0),
+        }
+
+        alpha, escala = {
+            "critico": (9.0, 1.0),
+            "moderado": (5.0, 1.0),
+            "seguro": (2.0, 1.0),
+            "aleatorio": (4.0, 1.0),
+        }[cenario]
+
+        amostra = random.gammavariate(alpha, escala)
+
+        minimo, maximo = faixas[cenario]
+
+        # Normaliza a amostra Gamma para a faixa do cenário.
+        valor = amostra / (amostra + 10.0)
+        chuva = minimo + valor * (maximo - minimo)
+
+        return round(min(100.0, max(0.0, chuva)), 1)
+
     def _parametros_cenario(self, cenario: Cenario) -> Dict:
         if cenario == "critico":
             return {
                 "tipo_solo": "argiloso",
-                "chuva_72h": random.uniform(80, 100),
+                "chuva_72h": self._gerar_chuva("critico"),
                 "declividade": random.uniform(12, 20),
                 "distancia_agua": random.uniform(20, 80),
                 "hora": random.randint(13, 16),
@@ -85,7 +112,7 @@ class SimuladorIoT:
         if cenario == "moderado":
             return {
                 "tipo_solo": random.choice(["argiloso", "franco"]),
-                "chuva_72h": random.uniform(40, 75),
+                "chuva_72h": self._gerar_chuva("moderado"),
                 "declividade": random.uniform(5, 12),
                 "distancia_agua": random.uniform(100, 350),
                 "hora": random.randint(10, 15),
@@ -94,7 +121,7 @@ class SimuladorIoT:
         if cenario == "seguro":
             return {
                 "tipo_solo": random.choice(["franco", "arenoso"]),
-                "chuva_72h": random.uniform(0, 35),
+                "chuva_72h": self._gerar_chuva("seguro"),
                 "declividade": random.uniform(0, 5),
                 "distancia_agua": random.uniform(400, 1000),
                 "hora": random.randint(8, 12),
@@ -102,7 +129,7 @@ class SimuladorIoT:
             }
         return {
             "tipo_solo": random.choice(list(TIPOS_SOLO)),
-            "chuva_72h": random.uniform(0, 120),
+            "chuva_72h": self._gerar_chuva("aleatorio"),
             "declividade": random.uniform(0, 20),
             "distancia_agua": random.uniform(20, 1000),
             "hora": random.randint(8, 17),
