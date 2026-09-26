@@ -47,14 +47,14 @@ class OpenMeteoClient(APIClientBase):
         cfg = carregar_fontes().get("open_meteo", {})
         super().__init__(
             base_url=str(cfg.get("base_url", "https://api.open-meteo.com/v1")),
-            timeout=int(cfg.get("timeout", 15)),
+            timeout=(10, 30),
             max_retries=int(cfg.get("max_retries", 3)),
             retry_delay=1.0,
             cache_ttl_minutes=int(cfg.get("cache_ttl_minutes", 30)),
         )
         self._geocoding = APIClientBase(
             base_url=str(cfg.get("geocoding_url", "https://geocoding-api.open-meteo.com/v1")),
-            timeout=int(cfg.get("timeout", 15)),
+            timeout=(10, 30),
             max_retries=int(cfg.get("max_retries", 3)),
             cache_ttl_minutes=24 * 60,
         )
