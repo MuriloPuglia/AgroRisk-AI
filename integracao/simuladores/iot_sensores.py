@@ -209,7 +209,14 @@ class SimuladorIoT:
         tipo_solo = params["tipo_solo"]
         chuva = round(params["chuva_72h"], 1)
         hora = int(params["hora"])
-        gps = self.ler_gps(latitude, longitude, params["distancia_agua"])
+        if cenario == "borda":
+            gps = {
+                "latitude": latitude,
+                "longitude": longitude,
+                "distancia_agua": 98.0,
+            }
+        else:
+            gps = self.ler_gps(latitude, longitude, params["distancia_agua"])
         telem = self._telemetria(equipamento)
         hora = max(8, min(16, hora))
 
