@@ -135,9 +135,13 @@ O sistema foi estruturado seguindo os princípios de microsserviços desacoplado
 ## ✨ Funcionalidades Entregues
 
 ### 🔹 1. Backend & Orquestração (FastAPI)
-- ✅ API REST completa com rotas de diagnóstico (`/health`), predição (`/risco`) e autenticação.
-- ✅ Validação automática de tipos e consistência com schemas Pydantic.
-- ✅ Documentação Swagger interativa gerada automaticamente.
+- ✅ API REST com rotas de diagnóstico (`/health`), predição (`/risco`), autenticação, auditoria e relatórios.
+- ✅ Arquitetura em camadas: rotas HTTP finas, caso de uso `PreverRisco` e serviços de predição, persistência e relatórios ([detalhes](docs/arquitetura/arquitetura_geral.md)).
+- ✅ Validação Pydantic com limites físicos por variável; entradas inválidas retornam 422 indicando o campo e o motivo.
+- ✅ Tratamento global de exceções: nenhuma falha chega crua ao cliente (422/400/503/500 em JSON estruturado).
+- ✅ Oracle com retry e backoff, timeout e fallback para histórico local: o sistema continua prevendo e gerando relatórios sem banco.
+- ✅ Relatórios de risco por equipamento, por região e tendência diária, a partir das views analíticas.
+- ✅ Script de fluxo ponta a ponta e 25 testes unitários do backend.
 
 ### 🔹 2. Engenharia de Dados (Oracle SQL)
 - ✅ Schema relacional estruturado (`SENSORES_OPERACAO`, `ALERTAS` e `RISCO_OPERACIONAL`).
@@ -219,18 +223,42 @@ streamlit run dashboard/app.py
 ```
 > Acesse o dashboard interativo em: **http://localhost:8501**
 
+### 5. Validar o Fluxo Ponta a Ponta e os Testes
+
+O script abaixo executa o fluxo completo sem intervenção: coleta operações pela camada de integração, chama `POST /risco`, confere que elas aparecem nos relatórios e que cada previsão foi registrada na auditoria. Não precisa da API rodando nem do Oracle: sem `.env`, o sistema opera em modo offline com histórico local.
+
+```bash
+python scripts/executar_fluxo_completo.py
+python scripts/executar_fluxo_completo.py --operacoes 20 --clima-real
+```
+
+Para rodar a suíte de testes:
+
+```bash
+python -m pytest tests/ -v
+```
+
 ---
 
 ## 🚀 Uso da API REST
 
-Exemplo de requisição para inferência de risco via `cURL`:
+As rotas de previsão e de relatórios exigem um token JWT. Primeiro, faça login com um dos usuários padrão (por exemplo, o gestor):
+
+```bash
+curl -X POST "http://localhost:8000/api/v1/auth/login" \
+  -H "Content-Type: application/json" \
+  -d '{"login": "gestor", "senha": "Gestor123#"}'
+```
+
+Use o `access_token` retornado para pedir a previsão de risco:
 
 ```bash
 curl -X POST "http://localhost:8000/risco" \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <access_token>" \
   -d '{
     "equipamento": "Colheitadeira",
-    "peso_equipamento": 12000.0,
+    "peso_equipamento": 12000,
     "tipo_pneu": "padrao",
     "chuva_72h": 85.5,
     "temperatura": 28.0,
@@ -240,7 +268,8 @@ curl -X POST "http://localhost:8000/risco" \
     "distancia_agua": 150.0,
     "hora_operacao": 14,
     "historico_atolamentos": 3,
-    "fonte_dados": "IOT"
+    "fonte_dados": "IOT",
+    "regiao": "Sorriso/MT"
   }'
 ```
 
@@ -248,22 +277,61 @@ curl -X POST "http://localhost:8000/risco" \
 ```json
 {
   "success": true,
-  "operacao_id": 1042,
+  "timestamp": "2026-09-26T14:45:06.526332",
+  "operacao_id": "SIM-1790444706525",
   "previsao": {
-    "score": 87.3,
-    "nivel_risco": "ALTO",
-    "probabilidade_baixo": 2.1,
-    "probabilidade_medio": 10.6,
-    "probabilidade_alto": 87.3,
-    "recomendacao": "⛔ OPERAÇÃO NÃO RECOMENDADA. Solo saturado e proximidade crítica de corpos d'água.",
+    "score": 72.03,
+    "nivel_risco": "MEDIO",
+    "probabilidade_baixo": 0.0,
+    "probabilidade_medio": 55.95,
+    "probabilidade_alto": 44.05,
+    "recomendacao": "Operação requer atenção. Avaliar as condições antes de iniciar.",
     "fatores_principais": [
-      "distancia_agua",
-      "umidade_solo",
-      "chuva_72h"
+      "Umidade elevada",
+      "Chuva acumulada",
+      "Proximidade de corpo d'água",
+      "Histórico de atolamentos"
     ]
+  },
+  "metadata": {
+    "fonte_dados": "IOT",
+    "equipamento": "Colheitadeira",
+    "persistido_no_oracle": false
   }
 }
 ```
+
+O prefixo `SIM-` e `persistido_no_oracle: false` indicam que a operação foi registrada no histórico local, porque o Oracle não estava configurado. Com o banco disponível, o ID é o da tabela `SENSORES_OPERACAO`.
+
+### Relatórios de risco
+
+Perfis com acesso ao dashboard (admin, gestor, analista e visitante) podem consultar:
+
+| Rota | Conteúdo |
+| :--- | :--- |
+| `GET /api/v1/relatorios/risco-por-equipamento` | % de risco ALTO/MEDIO/BAIXO e score médio por equipamento |
+| `GET /api/v1/relatorios/risco-por-regiao` | O mesmo, por região (Cidade/UF) |
+| `GET /api/v1/relatorios/tendencia-diaria?dias=30` | Operações, score médio e alertas de risco ALTO por dia |
+
+```json
+{
+  "fonte": "historico_local",
+  "gerado_em": "2026-09-26T14:45:06.543774",
+  "total_registros": 1,
+  "dados": [
+    {
+      "regiao": "Sorriso/MT",
+      "total_operacoes": 1,
+      "pct_alto": 0.0,
+      "pct_medio": 100.0,
+      "pct_baixo": 0.0,
+      "score_medio": 72.03
+    }
+  ]
+}
+```
+
+O campo `fonte` indica se os dados vieram das views do Oracle (`oracle`) ou do histórico local (`historico_local`). Os campos de `dados` são os mesmos nos dois casos.
 
 📄 Para mais exemplos, consulte a [Documentação de Endpoints](docs/api/endpoints.md) e os [Exemplos Práticos](docs/api/exemplos_uso.md).
 
