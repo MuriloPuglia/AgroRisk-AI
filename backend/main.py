@@ -1,13 +1,14 @@
-from fastapi import FastAPI, Depends, HTTPException, status, Request
+from fastapi import FastAPI, Depends, HTTPException, Query, status, Request
 from typing import Optional
 
 from backend.config import settings
 from backend.excecoes import registrar_handlers
-from backend.services.historico_local import HistoricoLocal
 from backend.models.request import OperacaoAgricolaRequest
-from backend.models.response import OperacaoResponse
-from backend.services.predicao import ServicoPredicao
+from backend.models.response import OperacaoResponse, RelatorioResponse
+from backend.services.historico_local import HistoricoLocal
 from backend.services.persistencia import ServicoPersistencia
+from backend.services.predicao import ServicoPredicao
+from backend.services.relatorios import ServicoRelatorios
 from backend.usecases.prever_risco import PreverRisco
 
 from security.auth.dependencies import obter_usuario_atual, requer_permissao
@@ -28,6 +29,7 @@ servico_predicao = ServicoPredicao()
 servico_persistencia = ServicoPersistencia()
 historico_local = HistoricoLocal(settings.historico_local_path)
 prever_risco_usecase = PreverRisco(servico_predicao, servico_persistencia, historico_local, audit_logger)
+servico_relatorios = ServicoRelatorios(servico_persistencia, historico_local)
 auth_service = AuthService()
 
 
@@ -313,3 +315,46 @@ def prever_risco(
             "persistido_no_oracle": resultado.persistido_no_oracle,
         },
     )
+
+
+def _relatorio(request: Request, usuario: dict, fonte: str, dados: list[dict]) -> RelatorioResponse:
+    audit_logger.registrar_evento(
+        tipo_evento=TipoEvento.ACESSO_API,
+        usuario_id=usuario.get("user_id"),
+        ip_origem=request.client.host if request.client else None,
+        recurso_acessado=request.url.path,
+        sucesso=True,
+        detalhes={"fonte": fonte, "registros": len(dados)},
+    )
+    return RelatorioResponse(fonte=fonte, total_registros=len(dados), dados=dados)
+
+
+@app.get("/api/v1/relatorios/risco-por-equipamento", response_model=RelatorioResponse, tags=["Relatórios"])
+def relatorio_risco_por_equipamento(
+    request: Request,
+    usuario: dict = Depends(requer_permissao(Permissao.ACESSAR_DASHBOARD)),
+):
+    """Distribuição de risco (% ALTO/MEDIO/BAIXO) e score médio por equipamento."""
+    fonte, dados = servico_relatorios.risco_por_equipamento()
+    return _relatorio(request, usuario, fonte, dados)
+
+
+@app.get("/api/v1/relatorios/risco-por-regiao", response_model=RelatorioResponse, tags=["Relatórios"])
+def relatorio_risco_por_regiao(
+    request: Request,
+    usuario: dict = Depends(requer_permissao(Permissao.ACESSAR_DASHBOARD)),
+):
+    """Distribuição de risco e score médio por região (Cidade/UF)."""
+    fonte, dados = servico_relatorios.risco_por_regiao()
+    return _relatorio(request, usuario, fonte, dados)
+
+
+@app.get("/api/v1/relatorios/tendencia-diaria", response_model=RelatorioResponse, tags=["Relatórios"])
+def relatorio_tendencia_diaria(
+    request: Request,
+    dias: int = Query(30, ge=1, le=365, description="Janela em dias, contando hoje"),
+    usuario: dict = Depends(requer_permissao(Permissao.ACESSAR_DASHBOARD)),
+):
+    """Série diária de operações, score médio e alertas de risco ALTO."""
+    fonte, dados = servico_relatorios.tendencia_diaria(dias)
+    return _relatorio(request, usuario, fonte, dados)
