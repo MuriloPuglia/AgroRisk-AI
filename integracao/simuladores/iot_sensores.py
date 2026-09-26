@@ -82,6 +82,19 @@ class SimuladorIoT:
         temperatura = base + 6 * math.sin(angulo) + random.uniform(-0.5, 0.5)
         return round(temperatura, 1)
 
+    def ler_sensor_solar(self, hora_do_dia: int) -> float:
+        """Simula irradiância solar em W/m²."""
+        hora = max(0, min(23, hora_do_dia))
+
+        if hora < 6 or hora >= 18:
+            return 0.0
+
+        angulo = ((hora - 6) / 12.0) * math.pi
+        irradiancia = 1000.0 * math.sin(angulo)
+        irradiancia += random.uniform(-30.0, 30.0)
+
+        return round(max(0.0, irradiancia), 1)
+
     def ler_sensor_declividade(self, declividade_real: float) -> float:
         """Simula declividade com distribuição Weibull."""
 
