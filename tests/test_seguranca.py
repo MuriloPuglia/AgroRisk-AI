@@ -59,6 +59,9 @@ class TestAutenticacao(unittest.TestCase):
         """Configuração inicial dos testes."""
         self.client = TestClient(app)
         self.auth_service = AuthService()
+
+        # Limpar estado do rate limiter entre os testes
+        rate_limiter.resetar_tentativas("testclient")
     
     def test_login_senha_errada(self):
         """Testa login com senha incorreta."""
