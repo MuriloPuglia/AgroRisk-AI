@@ -23,6 +23,8 @@ from integracao.normalizacao.transformadores import somar_chuva_72h, transformar
 
 from .base_client import APIClientBase, APIException
 
+import time
+
 # UFs mais comuns em operação agrícola → admin1 retornado pelo geocoding
 _UF_ADMIN1 = {
     "SP": "São Paulo",
@@ -58,6 +60,40 @@ class OpenMeteoClient(APIClientBase):
             max_retries=int(cfg.get("max_retries", 3)),
             cache_ttl_minutes=24 * 60,
         )
+      
+    def health_check(self) -> Dict:
+    """Verifica a conectividade com a Open-Meteo e mede a latência."""
+    inicio = time.perf_counter()
+
+        try:
+          self.get(
+              "forecast",
+              params={
+                  "latitude": 0,
+                  "longitude": 0,
+                  "current": "temperature_2m",
+                  "timezone": "UTC",
+              },
+              use_cache=False,
+        )
+
+        latencia_ms = round((time.perf_counter() - inicio) * 1000, 2)
+
+        return {
+            "status": "ok",
+            "latencia_ms": latencia_ms,
+        }
+
+        except Exception as err:
+            latencia_ms = round((time.perf_counter() - inicio) * 1000, 2)
+
+        return {
+            "status": "erro",
+            "latencia_ms": latencia_ms,
+            "erro": str(err),
+        }
+
+  
 
     def obter_dados_localizacao(
         self,
