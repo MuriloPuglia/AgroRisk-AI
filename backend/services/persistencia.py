@@ -17,6 +17,27 @@ class ServicoPersistencia:
             dsn=settings.oracle_dsn,
         )
 
+    def _aplicar_retencao_30_dias(self, cursor) -> None:
+        """Remove operações e alertas com mais de 30 dias."""
+
+        cursor.execute(
+            """
+            DELETE FROM ALERTAS
+            WHERE ID_OPERACAO IN (
+                SELECT ID
+                FROM SENSORES_OPERACAO
+                WHERE DATA_COLETA < SYSTIMESTAMP - INTERVAL '30' DAY
+            )
+            """
+        )
+
+        cursor.execute(
+            """
+            DELETE FROM SENSORES_OPERACAO
+            WHERE DATA_COLETA < SYSTIMESTAMP - INTERVAL '30' DAY
+            """
+        )
+
     def salvar_operacao(
         self,
         entrada: OperacaoAgricolaRequest,
@@ -125,6 +146,8 @@ class ServicoPersistencia:
                     "mensagem_alerta": previsao.recomendacao,
                 },
             )
+
+            self._aplicar_retencao_30_dias(cursor)
 
             connection.commit()
 
