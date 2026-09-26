@@ -2,8 +2,10 @@ import pickle
 import numpy as np
 
 from backend.config import settings
+from backend.excecoes import ModeloIndisponivelError
 from backend.models.request import OperacaoAgricolaRequest
 from backend.models.response import PrevisaoRisco
+from backend.utils.logger import logger
 
 
 class ServicoPredicao:
@@ -14,22 +16,37 @@ class ServicoPredicao:
         self.encoders = None
         self.scaler = None
 
-        self._carregar_artefatos()
+        try:
+            self._carregar_artefatos()
+        except ModeloIndisponivelError as erro:
+            logger.error(f"API iniciada sem modelo carregado: {erro}")
 
     def _carregar_artefatos(self):
         """Carrega o modelo, os encoders e o scaler."""
 
-        with open(settings.model_path, "rb") as arquivo:
-            self.modelo = pickle.load(arquivo)
+        try:
+            with open(settings.model_path, "rb") as arquivo:
+                self.modelo = pickle.load(arquivo)
 
-        with open(settings.encoders_path, "rb") as arquivo:
-            self.encoders = pickle.load(arquivo)
+            with open(settings.encoders_path, "rb") as arquivo:
+                self.encoders = pickle.load(arquivo)
 
-        with open(settings.scaler_path, "rb") as arquivo:
-            self.scaler = pickle.load(arquivo)
+            with open(settings.scaler_path, "rb") as arquivo:
+                self.scaler = pickle.load(arquivo)
+
+        except (OSError, pickle.UnpicklingError, EOFError) as erro:
+            self.modelo = self.encoders = self.scaler = None
+            raise ModeloIndisponivelError(str(erro)) from erro
+
+    @property
+    def disponivel(self) -> bool:
+        return self.modelo is not None
 
     def prever(self, entrada: OperacaoAgricolaRequest) -> PrevisaoRisco:
         """Executa a previsão de risco para uma operação agrícola."""
+
+        if not self.disponivel:
+            self._carregar_artefatos()
 
         le_solo = self.encoders["tipo_solo"]
         le_pneu = self.encoders["tipo_pneu"]
