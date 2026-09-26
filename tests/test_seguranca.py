@@ -125,6 +125,10 @@ class TestRBAC(unittest.TestCase):
     def setUp(self):
         """Configuração inicial dos testes."""
         self.client = TestClient(app)
+        self.auth_service = AuthService()
+
+        # Limpar estado do rate limiter entre os testes
+        rate_limiter.resetar_tentativas("testclient")
     
     def _obter_token(self, login: str, senha: str) -> str:
         """Obtém token JWT para um usuário."""
@@ -203,6 +207,7 @@ class TestAuditoria(unittest.TestCase):
     def setUp(self):
         """Configuração inicial dos testes."""
         self.client = TestClient(app)
+        rate_limiter.resetar_tentativas("testclient")
     
     def test_login_gera_log(self):
         """Testa que login bem-sucedido gera registro em auditoria."""
