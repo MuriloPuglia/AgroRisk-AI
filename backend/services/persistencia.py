@@ -52,6 +52,7 @@ class ServicoPersistencia:
                     HORA_OPERACAO,
                     HIST_ATOLAMENTOS,
                     FONTE_DADOS,
+                    REGIAO,
                     NIVEL_RISCO
                 )
                 VALUES (
@@ -67,6 +68,7 @@ class ServicoPersistencia:
                     :hora_operacao,
                     :hist_atolamentos,
                     :fonte_dados,
+                    :regiao,
                     :nivel_risco
                 )
                 RETURNING ID INTO :id_operacao
@@ -84,6 +86,7 @@ class ServicoPersistencia:
                     "hora_operacao": entrada.hora_operacao,
                     "hist_atolamentos": entrada.historico_atolamentos,
                     "fonte_dados": entrada.fonte_dados,
+                    "regiao": entrada.regiao,
                     "nivel_risco": previsao.nivel_risco,
                     "id_operacao": id_operacao,
                 },

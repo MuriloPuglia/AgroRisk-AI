@@ -45,6 +45,11 @@ class Settings(BaseSettings):
         default=BASE_DIR / "models" / "scaler.pkl"
     )
 
+    # Histórico usado quando o Oracle está offline
+    historico_local_path: Path = Field(
+        default=BASE_DIR / "data" / "historico" / "operacoes_offline.csv"
+    )
+
     model_config = SettingsConfigDict(
         env_file=[str(BASE_DIR / ".env"), ".env"],
         env_file_encoding="utf-8",

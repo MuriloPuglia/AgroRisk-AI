@@ -1,7 +1,9 @@
 from fastapi import FastAPI, Depends, HTTPException, status, Request
 from typing import Optional
 
+from backend.config import settings
 from backend.excecoes import registrar_handlers
+from backend.services.historico_local import HistoricoLocal
 from backend.models.request import OperacaoAgricolaRequest
 from backend.models.response import OperacaoResponse
 from backend.services.predicao import ServicoPredicao
@@ -24,7 +26,8 @@ registrar_handlers(app)
 
 servico_predicao = ServicoPredicao()
 servico_persistencia = ServicoPersistencia()
-prever_risco_usecase = PreverRisco(servico_predicao, servico_persistencia, audit_logger)
+historico_local = HistoricoLocal(settings.historico_local_path)
+prever_risco_usecase = PreverRisco(servico_predicao, servico_persistencia, historico_local, audit_logger)
 auth_service = AuthService()
 
 

@@ -24,9 +24,10 @@ class ResultadoPrevisao:
 
 class PreverRisco:
 
-    def __init__(self, servico_predicao, servico_persistencia, auditoria):
+    def __init__(self, servico_predicao, servico_persistencia, historico_local, auditoria):
         self.servico_predicao = servico_predicao
         self.servico_persistencia = servico_persistencia
+        self.historico_local = historico_local
         self.auditoria = auditoria
 
     def executar(
@@ -48,6 +49,10 @@ class PreverRisco:
             operacao_id = f"SIM-{int(time.time() * 1000)}"
             persistido = False
             logger.warning(f"Oracle indisponível ({erro}). Operação registrada como {operacao_id}")
+            try:
+                self.historico_local.registrar(operacao_id, entrada, previsao)
+            except OSError as erro_local:
+                logger.error(f"Falha ao gravar histórico local de {operacao_id}: {erro_local}")
 
         self.auditoria.registrar_evento(
             tipo_evento=TipoEvento.PREVISAO_EXECUTADA,
@@ -58,7 +63,8 @@ class PreverRisco:
             detalhes={
                 "operacao_id": operacao_id,
                 "persistido_no_oracle": persistido,
-                "entrada": entrada.model_dump(exclude={"fonte_dados", "operador_id", "gleba_id"}),
+                "regiao": entrada.regiao,
+                "entrada": entrada.model_dump(exclude={"fonte_dados", "operador_id", "gleba_id", "regiao"}),
                 "score": previsao.score,
                 "nivel_risco": previsao.nivel_risco,
                 "recomendacao": previsao.recomendacao,
