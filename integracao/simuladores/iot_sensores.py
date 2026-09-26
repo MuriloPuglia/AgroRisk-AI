@@ -18,8 +18,13 @@ from integracao.contrato import COORDENADAS_PADRAO, EQUIPAMENTOS, TIPOS_SOLO
 from integracao.simuladores.equipamentos import SimuladorEquipamento
 from integracao.simuladores.gps_localizacao import SimuladorGPS
 
-Cenario = Literal["critico", "moderado", "seguro", "aleatorio"]
-
+Cenario = Literal[
+    "critico",
+    "moderado",
+    "seguro",
+    "aleatorio",
+    "borda",
+]
 
 class SimuladorIoT:
     """Rede fictícia de sensores de gleba + telemetria embarcada."""
@@ -130,6 +135,15 @@ class SimuladorIoT:
         return round(min(100.0, max(0.0, chuva)), 1)
 
     def _parametros_cenario(self, cenario: Cenario) -> Dict:
+        if cenario == "borda":
+            return {
+                "tipo_solo": "franco",
+                "chuva_72h": 70.0,
+                "declividade": 10.0,
+                "distancia_agua": 98.0,
+                "hora": 12,
+                "historico": 3,
+            }
         if cenario == "critico":
             return {
                 "tipo_solo": "argiloso",
@@ -186,9 +200,15 @@ class SimuladorIoT:
         telem = self._telemetria(equipamento)
         hora = max(8, min(16, hora))
 
+        umidade = (
+            70.0
+            if cenario == "borda"
+            else self.ler_sensor_umidade(tipo_solo, chuva / 3.0)
+        )
+
         return {
             "chuva_72h": round(min(100.0, max(0.0, chuva)), 1),
-            "umidade_solo": self.ler_sensor_umidade(tipo_solo, chuva / 3.0),
+            "umidade_solo": umidade,
             "declividade": min(20.0, self.ler_sensor_declividade(params["declividade"])),
             "distancia_agua": round(min(1000.0, max(5.0, gps["distancia_agua"])), 1),
             "temperatura": round(min(36.0, max(22.0, self.ler_sensor_temperatura(hora))), 1),
