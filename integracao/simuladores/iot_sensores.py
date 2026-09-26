@@ -35,16 +35,36 @@ class SimuladorIoT:
         tipo_solo: str,
         chuva_recente_mm: float = 0.0,
     ) -> float:
+        """Simula umidade do solo usando distribuição Beta."""
+
         faixas = {
             "argiloso": (40.0, 80.0),
             "franco": (30.0, 65.0),
             "arenoso": (10.0, 50.0),
         }
+
+        parametros = {
+            "argiloso": (5.0, 3.0),
+            "franco": (4.0, 4.0),
+            "arenoso": (2.0, 5.0),
+        }
+
         minimo, maximo = faixas.get(tipo_solo, faixas["franco"])
-        umidade = random.uniform(minimo, maximo)
+        alpha, beta = parametros.get(tipo_solo, parametros["franco"])
+    
+        # Gera valor entre 0 e 1 usando distribuição Beta.
+        amostra = random.betavariate(alpha, beta)
+    
+        # Converte para a faixa característica do tipo de solo.
+        umidade = minimo + amostra * (maximo - minimo)
+    
+        # Chuva recente aumenta a umidade simulada.
         if chuva_recente_mm > 0:
-            umidade = min(100.0, umidade + min(chuva_recente_mm * 0.5, 30.0))
+            umidade += min(chuva_recente_mm * 0.5, 30.0)
+    
+        # Pequeno ruído do sensor.
         umidade += random.uniform(-2.0, 2.0)
+    
         return round(max(0.0, min(100.0, umidade)), 1)
 
     def ler_sensor_temperatura(
