@@ -117,6 +117,7 @@ class OpenMeteoClient(APIClientBase):
 
         try:
             bruto = self.get("forecast", params=params)
+            self._validar_resposta(bruto)
         except APIException as err:
             raise APIException(f"Erro ao obter dados climáticos: {err}") from err
 
@@ -155,6 +156,40 @@ class OpenMeteoClient(APIClientBase):
 
         return float(escolhido["latitude"]), float(escolhido["longitude"])
 
+
+    def _validar_resposta(self, response: Dict) -> None:
+        """Valida os campos essenciais retornados pela Open-Meteo."""
+        current = response.get("current")
+
+        if not isinstance(current, dict):
+            raise APIException("Resposta Open-Meteo sem o campo 'current'.")
+
+        campos_current = [
+            "temperature_2m",
+            "relative_humidity_2m",
+            "precipitation",
+            "time",
+        ]
+
+        campos_faltantes = [
+            campo for campo in campos_current
+            if campo not in current
+        ]
+
+        hourly = response.get("hourly")
+
+        if not isinstance(hourly, dict):
+            campos_faltantes.append("hourly")
+        elif "precipitation" not in hourly:
+            campos_faltantes.append("hourly.precipitation")
+
+        if campos_faltantes:
+            raise APIException(
+                "Resposta Open-Meteo incompleta. "
+                f"Campos ausentes: {', '.join(campos_faltantes)}"
+            )
+  
+    
     def _normalizar_resposta(
         self,
         response: Dict,
