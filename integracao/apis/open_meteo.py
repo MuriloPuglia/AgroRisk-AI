@@ -62,8 +62,8 @@ class OpenMeteoClient(APIClientBase):
         )
       
     def health_check(self) -> Dict:
-    """Verifica a conectividade com a Open-Meteo e mede a latência."""
-    inicio = time.perf_counter()
+        """Verifica a conectividade com a Open-Meteo e mede a latência."""
+        inicio = time.perf_counter()
 
         try:
           self.get(
@@ -75,23 +75,23 @@ class OpenMeteoClient(APIClientBase):
                   "timezone": "UTC",
               },
               use_cache=False,
-        )
+          )
 
-        latencia_ms = round((time.perf_counter() - inicio) * 1000, 2)
+          latencia_ms = round((time.perf_counter() - inicio) * 1000, 2)
 
-        return {
+          return {
             "status": "ok",
             "latencia_ms": latencia_ms,
-        }
+          }
 
         except Exception as err:
             latencia_ms = round((time.perf_counter() - inicio) * 1000, 2)
 
-        return {
-            "status": "erro",
-            "latencia_ms": latencia_ms,
-            "erro": str(err),
-        }
+            return {
+              "status": "erro",
+              "latencia_ms": latencia_ms,
+              "erro": str(err),
+            }
 
   
 
