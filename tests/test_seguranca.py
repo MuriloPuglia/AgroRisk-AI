@@ -268,7 +268,6 @@ class TestRateLimit(unittest.TestCase):
         
         # Resetar rate limiter
         rate_limiter.resetar_tentativas(ip_teste)
-        print("RATE LIMIT APÓS RESET:", rate_limiter._tentativas)
         
         # Fazer 5 tentativas falhas
         for i in range(5):
