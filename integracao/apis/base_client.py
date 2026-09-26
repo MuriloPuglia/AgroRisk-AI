@@ -66,6 +66,9 @@ class APIClientBase:
         params = params or {}
         method = method.upper()
 
+        if not use_cache:
+            self.cache.registrar_sem_cache()
+
         if use_cache and method == "GET":
             cached = self.cache.get(CacheManager.chave(url, params))
             if cached is not None:
