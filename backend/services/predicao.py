@@ -1,5 +1,6 @@
 import pickle
-import numpy as np
+
+import pandas as pd
 
 from backend.config import settings
 from backend.excecoes import ModeloIndisponivelError
@@ -89,10 +90,7 @@ class ServicoPredicao:
             "equipamento",
         ]
 
-        valores = np.array([
-            dados[feature]
-            for feature in ordem_features
-        ]).reshape(1, -1)
+        valores = pd.DataFrame([dados], columns=ordem_features)
 
         valores_escalados = self.scaler.transform(valores)
 

@@ -6,7 +6,7 @@ from backend.models.request import OperacaoAgricolaRequest
 from backend.models.response import OperacaoResponse
 from backend.services.predicao import ServicoPredicao
 from backend.services.persistencia import ServicoPersistencia
-from backend.utils.logger import logger
+from backend.usecases.prever_risco import PreverRisco
 
 from security.auth.dependencies import obter_usuario_atual, requer_permissao
 from security.rbac.roles import Permissao
@@ -24,6 +24,7 @@ registrar_handlers(app)
 
 servico_predicao = ServicoPredicao()
 servico_persistencia = ServicoPersistencia()
+prever_risco_usecase = PreverRisco(servico_predicao, servico_persistencia, audit_logger)
 auth_service = AuthService()
 
 
@@ -292,47 +293,20 @@ def prever_risco(
     request: Request,
     usuario: dict = Depends(requer_permissao(Permissao.EXECUTAR_PREVISAO)),
 ):
-    # 1. Executa a previsão de risco com o modelo Random Forest
-    previsao = servico_predicao.prever(entrada)
-
-    # 2. Persiste a operação e o alerta no Oracle (com fallback para simulação se banco offline)
-    try:
-        operacao_id = servico_persistencia.salvar_operacao(
-            entrada,
-            previsao,
-        )
-        logger.info(f"Operação {operacao_id} salva com sucesso no Oracle")
-    except Exception as e_bd:
-        import time
-        operacao_id = f"SIM-{int(time.time())}"
-        logger.warning(f"Persistência Oracle indisponível ({e_bd}). Utilizando ID de simulação: {operacao_id}")
-
-    # 3. Registra log de auditoria com entrada, score e recomendação
-    usuario_id = usuario.get("user_id") if isinstance(usuario, dict) else None
-    ip_origem = request.client.host if request.client else None
-    features = entrada.model_dump(exclude={"fonte_dados", "operador_id", "gleba_id"})
-    audit_logger.registrar_evento(
-        tipo_evento=TipoEvento.PREVISAO_EXECUTADA,
-        usuario_id=usuario_id,
-        ip_origem=ip_origem,
-        recurso_acessado="/risco",
-        sucesso=True,
-        detalhes={
-            "operacao_id": operacao_id,
-            "entrada": features,
-            "score": previsao.score,
-            "nivel_risco": previsao.nivel_risco,
-            "recomendacao": previsao.recomendacao,
-        },
+    resultado = prever_risco_usecase.executar(
+        entrada,
+        usuario_id=usuario.get("user_id"),
+        ip_origem=request.client.host if request.client else None,
+        recurso=request.url.path,
     )
 
-    # 4. Retorna a resposta completa
     return OperacaoResponse(
         success=True,
-        operacao_id=operacao_id,
-        previsao=previsao,
+        operacao_id=resultado.operacao_id,
+        previsao=resultado.previsao,
         metadata={
             "fonte_dados": entrada.fonte_dados,
             "equipamento": entrada.equipamento,
+            "persistido_no_oracle": resultado.persistido_no_oracle,
         },
     )
