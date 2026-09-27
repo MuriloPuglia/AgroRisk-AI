@@ -1,21 +1,87 @@
+import time
+
 import oracledb
 
 from backend.config import settings
 from backend.models.request import OperacaoAgricolaRequest
 from backend.models.response import PrevisaoRisco
+from backend.utils.logger import logger
+
+VIEWS_RELATORIO = {
+    "VW_RISCO_POR_EQUIPAMENTO",
+    "VW_RISCO_POR_REGIAO",
+    "VW_RISCO_POR_TIPO_OPERACAO",
+    "VW_TENDENCIA_DIARIA",
+}
+
+
+class BancoNaoConfiguradoError(Exception):
+    """Credenciais do Oracle ausentes; o sistema opera em modo offline."""
+
+
+class BancoEmPausaError(Exception):
+    """Oracle falhou há pouco; novas conexões são evitadas até o fim da pausa."""
 
 
 class ServicoPersistencia:
     """Serviço responsável por persistir operações e alertas no Oracle."""
 
-    def _conectar(self):
-        """Cria uma conexão com o banco Oracle."""
+    def __init__(self, tentativas: int | None = None, espera_inicial: float = 0.5):
+        self.tentativas = tentativas or settings.oracle_tentativas
+        self.espera_inicial = espera_inicial
+        self._em_pausa_ate = 0.0
 
-        return oracledb.connect(
-            user=settings.oracle_user,
-            password=settings.oracle_password,
-            dsn=settings.oracle_dsn,
-        )
+    @property
+    def configurado(self) -> bool:
+        return bool(settings.oracle_user and settings.oracle_password and settings.oracle_dsn)
+
+    def _conectar(self):
+        """Abre conexão com retry e backoff exponencial."""
+
+        if not self.configurado:
+            raise BancoNaoConfiguradoError("ORACLE_USER/ORACLE_PASSWORD/ORACLE_DSN não definidos.")
+
+        # Sem a pausa, cada requisição com o banco fora do ar esperaria
+        # todas as tentativas antes de cair no fallback.
+        if time.monotonic() < self._em_pausa_ate:
+            raise BancoEmPausaError("Oracle indisponível recentemente; usando fallback.")
+
+        for tentativa in range(1, self.tentativas + 1):
+            try:
+                connection = oracledb.connect(
+                    user=settings.oracle_user,
+                    password=settings.oracle_password,
+                    dsn=settings.oracle_dsn,
+                    tcp_connect_timeout=settings.oracle_timeout_segundos,
+                )
+                connection.call_timeout = settings.oracle_timeout_segundos * 1000
+                return connection
+
+            except oracledb.Error as erro:
+                if tentativa == self.tentativas:
+                    self._em_pausa_ate = time.monotonic() + settings.oracle_pausa_apos_falha_segundos
+                    raise
+                espera = self.espera_inicial * 2 ** (tentativa - 1)
+                logger.warning(
+                    f"Conexão Oracle falhou (tentativa {tentativa}/{self.tentativas}): {erro}. "
+                    f"Nova tentativa em {espera:.1f}s"
+                )
+                time.sleep(espera)
+
+    def consultar_view(self, view: str) -> list[dict]:
+        """Lê uma view analítica e devolve as linhas como dicionários."""
+
+        if view not in VIEWS_RELATORIO:
+            raise ValueError(f"View não permitida: {view}")
+
+        connection = self._conectar()
+        try:
+            with connection.cursor() as cursor:
+                cursor.execute(f"SELECT * FROM {view}")
+                colunas = [coluna[0].lower() for coluna in cursor.description]
+                return [dict(zip(colunas, linha)) for linha in cursor.fetchall()]
+        finally:
+            connection.close()
 
     def _aplicar_retencao_30_dias(self, cursor) -> None:
         """Remove operações e alertas com mais de 30 dias."""
@@ -73,6 +139,7 @@ class ServicoPersistencia:
                     HORA_OPERACAO,
                     HIST_ATOLAMENTOS,
                     FONTE_DADOS,
+                    REGIAO,
                     NIVEL_RISCO
                 )
                 VALUES (
@@ -88,6 +155,7 @@ class ServicoPersistencia:
                     :hora_operacao,
                     :hist_atolamentos,
                     :fonte_dados,
+                    :regiao,
                     :nivel_risco
                 )
                 RETURNING ID INTO :id_operacao
@@ -105,6 +173,7 @@ class ServicoPersistencia:
                     "hora_operacao": entrada.hora_operacao,
                     "hist_atolamentos": entrada.historico_atolamentos,
                     "fonte_dados": entrada.fonte_dados,
+                    "regiao": entrada.regiao,
                     "nivel_risco": previsao.nivel_risco,
                     "id_operacao": id_operacao,
                 },
@@ -153,7 +222,7 @@ class ServicoPersistencia:
 
             return operacao_id
 
-        except oracledb.Error:
+        except Exception:
             if connection:
                 connection.rollback()
 
