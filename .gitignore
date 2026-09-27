@@ -41,6 +41,7 @@ dashboard/config_auth.yaml
 *.log
 logs/
 .cache/
+data/historico/
 
 # ─── Editores e SO ─────────────────────────────────────────────────────────────
 .obsidian

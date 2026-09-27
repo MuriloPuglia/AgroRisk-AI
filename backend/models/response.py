@@ -76,6 +76,24 @@ class OperacaoResponse(BaseModel):
     )
 
 
+class RelatorioResponse(BaseModel):
+    """Relatório agregado de risco consumido pelo dashboard."""
+
+    fonte: Literal["oracle", "historico_local"] = Field(
+        ...,
+        description="Origem dos dados: views do Oracle ou histórico local (modo offline)"
+    )
+
+    gerado_em: datetime = Field(default_factory=datetime.now)
+
+    total_registros: int
+
+    dados: list[dict] = Field(
+        ...,
+        description="Linhas do relatório, com os mesmos campos das views analíticas"
+    )
+
+
 class ErrorResponse(BaseModel):
     """Resposta de erro padronizada."""
 

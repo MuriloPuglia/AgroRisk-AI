@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     oracle_dsn: str | None = Field(default=None)
     oracle_pool_min: int = Field(default=2)
     oracle_pool_max: int = Field(default=10)
+    oracle_tentativas: int = Field(default=3)
+    oracle_timeout_segundos: int = Field(default=5)
+    oracle_pausa_apos_falha_segundos: int = Field(default=60)
 
     # API
     api_title: str = Field(default="AgroRisk AI API")
@@ -43,6 +46,11 @@ class Settings(BaseSettings):
 
     scaler_path: Path = Field(
         default=BASE_DIR / "models" / "scaler.pkl"
+    )
+
+    # Histórico usado quando o Oracle está offline
+    historico_local_path: Path = Field(
+        default=BASE_DIR / "data" / "historico" / "operacoes_offline.csv"
     )
 
     model_config = SettingsConfigDict(

@@ -1,57 +1,101 @@
 # Arquitetura Geral da Solução — AgroRisk AI
 
-Este documento detalha o desenho arquitetural do **AgroRisk AI** na **Sprint 3**, contemplando a integração entre os módulos do protótipo funcional (MVP) e a visão futura de escalabilidade corporativa utilizando recursos serverless na nuvem **Google Cloud Platform (GCP)** e canais de comunicação integrados.
+Este documento descreve a arquitetura final do MVP do **AgroRisk AI** (Sprint 4): as camadas do sistema, o fluxo de ponta a ponta, a responsabilidade de cada módulo e como o sistema se comporta diante de falhas. A seção 2 mantém a visão de escala em nuvem proposta na Sprint 3.
 
 ---
 
-## 1. Visão Geral da Arquitetura do MVP (Sprint 3)
+## 1. Arquitetura do MVP (Sprint 4)
 
-O protótipo funcional foi desenvolvido visando acoplamento fraco (loose coupling) e alta coesão entre os componentes. O fluxo é orquestrado por um backend em Python que centraliza as regras de negócio e validações, liberando a interface do usuário (Streamlit) e as conexões de persistência (Oracle SQL) de dependências diretas mútuas.
+O backend FastAPI é o núcleo do sistema: toda previsão passa por ele para ser validada, pontuada pelo modelo, persistida e auditada. As fontes de dados chegam pela camada de integração, e os relatórios são servidos a partir das views analíticas do Oracle, com o mesmo resultado quando o banco está offline.
 
 ```mermaid
-graph TD
-    %% Nós
-    subgraph Cliente [Camada de Apresentação]
-        A[Interface Streamlit]
+graph LR
+    subgraph Entrada [Entrada de dados]
+        IOT[Simulador IoT<br/>telemetria]
+        CLIMA[Open-Meteo<br/>clima real]
+        CAD[Cadastro da operação]
     end
 
-    subgraph Orquestrador [Camada de Serviços & Segurança]
-        B[API FastAPI]
-        C[Módulo de Segurança JWT/Bcrypt]
-        D[Gerador / Simulador de Telemetria]
+    subgraph Integracao [integracao/]
+        COL[ColetorFontes<br/>unifica + valida]
     end
 
-    subgraph ModeloIA [Camada de Inteligência]
-        E[Artefatos do Modelo .pkl]
+    subgraph API [backend/ — FastAPI]
+        SEC[Segurança<br/>JWT + RBAC]
+        VAL[Validação Pydantic<br/>limites físicos]
+        UC[Caso de uso<br/>PreverRisco]
+        PRED[ServicoPredicao<br/>Random Forest]
+        PERS[ServicoPersistencia<br/>retry + timeout]
+        REL[ServicoRelatorios]
+        ERR[Handlers globais<br/>de exceção]
     end
 
-    subgraph Persistencia [Camada de Dados]
-        F[(Banco de Dados Oracle XE)]
+    subgraph Dados [Persistência]
+        ORA[(Oracle<br/>tabelas + views)]
+        HIST[(Histórico local<br/>CSV offline)]
     end
 
-    %% Relações
-    D -->|Simula JSON| B
-    A -->|1. Autenticação e Requisições| B
-    B -->|2. Valida Token e Logs de Auditoria| C
-    B -->|3. Carrega Features & Infere| E
-    B -->|4. Persiste Operação e Alerta| F
-    A -->|5. Consulta Histórico de Alertas| B
+    subgraph Saida [Saída]
+        RESP[Score, nível de risco,<br/>recomendação e fatores]
+        DASH[Dashboard Streamlit]
+        AUD[(auditoria.log)]
+    end
 
-    %% Estilos
-    style A fill:#27ae60,stroke:#2ecc71,stroke-width:2px,color:#fff
-    style B fill:#2980b9,stroke:#3498db,stroke-width:2px,color:#fff
-    style C fill:#9b59b6,stroke:#8e44ad,stroke-width:2px,color:#fff
-    style D fill:#d35400,stroke:#e67e22,stroke-width:2px,color:#fff
-    style E fill:#f1c40f,stroke:#f39c12,stroke-width:2px,color:#333
-    style F fill:#e74c3c,stroke:#c0392b,stroke-width:2px,color:#fff
+    IOT --> COL
+    CLIMA --> COL
+    CAD --> COL
+    COL -->|POST /risco| SEC --> VAL --> UC
+    UC --> PRED
+    UC -->|Oracle disponível| PERS --> ORA
+    UC -->|Oracle offline| HIST
+    UC --> AUD
+    UC --> RESP
+    DASH -->|GET /api/v1/relatorios/*| REL
+    REL -->|views analíticas| ORA
+    REL -.->|fallback| HIST
+    ERR -.->|erros viram JSON estruturado| RESP
 ```
 
-### Componentes do MVP:
-* **Interface (Streamlit)**: Oferece um dashboard interativo para simular as condições do terreno em tempo real e visualizar métricas estatísticas consolidadas.
-* **Backend (FastAPI)**: Centraliza as requisições HTTP, gerencia rotas de predição e histórico de dados, tratando possíveis exceções de rede e conexão.
-* **Segurança**: Garante criptografia de senhas (Bcrypt), emissão de tokens JWT para chamadas de API e gravação de logs de auditoria detalhados.
-* **Engine de Predição**: Executa a inferência utilizando um classificador **Random Forest** pré-treinado com dados consolidados de relevo, clima e maquinário.
-* **Banco de Dados**: Oracle SQL Database para armazenamento persistente e rastreável de todas as telemetrias processadas e alertas gerados.
+### 1.1 Fluxo de ponta a ponta
+
+1. **Coleta** — `integracao.coletor.ColetorFontes` combina cadastro, telemetria simulada e clima (Open-Meteo, com fallback para o simulador) e valida a operação.
+2. **Autenticação e autorização** — o `POST /risco` exige token JWT e a permissão `EXECUTAR_PREVISAO`.
+3. **Validação** — `OperacaoAgricolaRequest` rejeita valores fora dos limites físicos, categorias desconhecidas e textos com padrões de injeção, devolvendo 422 com o campo e o motivo.
+4. **Previsão** — `ServicoPredicao` aplica encoders e scaler e executa o Random Forest. O resultado traz score (0–100), nível (BAIXO/MEDIO/ALTO), probabilidades, recomendação e fatores principais.
+5. **Persistência** — `ServicoPersistencia` grava a operação e o alerta no Oracle (`SENSORES_OPERACAO` e `ALERTAS`). Sem banco, a operação recebe um ID `SIM-…` e vai para o histórico local.
+6. **Auditoria** — cada previsão gera um evento `previsao_executada` com usuário, IP, entrada, score, nível, recomendação e onde foi persistida.
+7. **Relatórios** — `GET /api/v1/relatorios/{risco-por-equipamento | risco-por-regiao | tendencia-diaria}` leem as views de `sql/04_views_analiticas.sql` ou, offline, calculam as mesmas agregações a partir do histórico local.
+
+O script `scripts/executar_fluxo_completo.py` executa esse fluxo inteiro sem intervenção e confere cada etapa.
+
+### 1.2 Responsabilidades dos módulos do backend
+
+| Módulo | Responsabilidade |
+|---|---|
+| `backend/main.py` | Camada HTTP: rotas, dependências de segurança e montagem das respostas. Não contém regra de negócio. |
+| `backend/usecases/prever_risco.py` | Orquestra predição → persistência (com fallback) → auditoria. Recebe os serviços por injeção, o que permite testá-lo com dublês. |
+| `backend/services/predicao.py` | Carrega os artefatos do modelo e executa a inferência. Sobe sem o modelo e responde 503 até ele ficar disponível. |
+| `backend/services/persistencia.py` | Acesso ao Oracle: gravação transacional (commit/rollback), retry com backoff, timeout, pausa após falha e leitura das views (whitelist). |
+| `backend/services/historico_local.py` | Histórico em CSV usado quando o Oracle está indisponível. |
+| `backend/services/relatorios.py` | Relatórios agregados com os mesmos campos nas duas fontes (Oracle ou histórico local). |
+| `backend/models/` | Contratos Pydantic de entrada (com limites físicos) e de saída (inclusive `ErrorResponse` e `RelatorioResponse`). |
+| `backend/excecoes.py` | Handlers globais que convertem qualquer falha em JSON estruturado. |
+| `backend/config.py` | Configuração centralizada via variáveis de ambiente / `.env`. |
+
+### 1.3 Tratamento de falhas
+
+| Situação | Comportamento |
+|---|---|
+| Entrada inválida ou fora dos limites | 422 `ValidationError`, com a lista de campos e motivos |
+| Sem token / sem permissão | 401 / 403 (formato `detail` do FastAPI) |
+| Modelo ausente ou corrompido | API sobe normalmente; `POST /risco` responde 503 `ModeloIndisponivel` |
+| Oracle não configurado | Previsão segue normalmente; operação vai para o histórico local |
+| Oracle configurado, mas fora do ar | Até 3 tentativas com backoff exponencial; depois, pausa de 60 s indo direto ao fallback |
+| Erro inesperado | 500 `ErroInterno`, sem expor detalhes internos; stack trace apenas no log do servidor |
+
+### 1.4 Observação sobre o dashboard
+
+A página de simulação do dashboard (`dashboard/app.py`) ainda carrega os artefatos do modelo diretamente, sem passar pela API. As previsões feitas por ela, portanto, não passam pela validação, persistência e auditoria descritas acima. Os relatórios por equipamento, região e tendência estão disponíveis na API para o dashboard consumir.
 
 ---
 
