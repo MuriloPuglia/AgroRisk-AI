@@ -106,7 +106,7 @@ class TestAutenticacao(unittest.TestCase):
         )
         
         # Tentar acessar endpoint protegido
-        response = self.client.get(
+        response = self.client.post(
             "/risco",  # Endpoint que requer autenticação
             headers={"Authorization": f"Bearer {token}"}
         )
