@@ -35,7 +35,9 @@ CREATE TABLE ALERTAS (
     PROB_MEDIO       NUMBER(5,1),           -- probabilidade classe MEDIO (%)
     PROB_BAIXO       NUMBER(5,1),           -- probabilidade classe BAIXO (%)
     MENSAGEM_ALERTA  VARCHAR2(500),
-    DATA_ALERTA      TIMESTAMP DEFAULT SYSTIMESTAMP
+    DATA_ALERTA      TIMESTAMP DEFAULT SYSTIMESTAMP,
+    RECONHECIDO_POR  VARCHAR2(128),
+    RECONHECIDO_EM   TIMESTAMP WITH TIME ZONE
 );
 
 -- Tabela de análises de risco consolidadas por equipamento/período

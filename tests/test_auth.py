@@ -14,7 +14,14 @@ if ROOT not in sys.path:
 
 import streamlit_authenticator as stauth
 
-from dashboard.auth import EXEMPLO_PATH, carregar_config, criar_authenticator
+from dashboard.auth import (
+    EXEMPLO_PATH,
+    carregar_config,
+    criar_authenticator,
+    criar_token_api,
+)
+from backend.config import settings
+from security.auth.jwt_handler import JWTHandler
 
 
 def _escrever(conteudo: str) -> str:
@@ -131,6 +138,30 @@ class TestHashDeSenha(unittest.TestCase):
     def test_hash_nao_guarda_a_senha_em_texto(self):
         hash_gerado = stauth.Hasher.hash("AgroRisk@2026")
         self.assertNotIn("AgroRisk", hash_gerado)
+
+
+class TestTokenApiDoDashboard(unittest.TestCase):
+    def test_gestor_recebe_token_com_identidade_da_sessao(self):
+        token = criar_token_api(
+            {"username": "gestor.teste", "papeis": ["gestor"]},
+            papel_requerido="gestor",
+        )
+        payload = JWTHandler(settings.jwt_secret_key).validar_token(token)
+        self.assertEqual(payload["sub"], "gestor.teste")
+        self.assertEqual(payload["role"], "gestor")
+
+    def test_operador_nao_recebe_token_de_reconhecimento(self):
+        token = criar_token_api(
+            {"username": "operador.teste", "papeis": ["operador"]},
+            papel_requerido="gestor",
+        )
+        self.assertIsNone(token)
+
+    def test_perfil_sem_acesso_ao_dashboard_nao_recebe_token_de_consulta(self):
+        token = criar_token_api(
+            {"username": "operador.teste", "papeis": ["operador"]}
+        )
+        self.assertIsNone(token)
 
 
 if __name__ == "__main__":

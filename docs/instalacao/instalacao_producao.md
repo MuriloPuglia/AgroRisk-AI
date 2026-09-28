@@ -85,6 +85,10 @@ gcloud run deploy agrorisk-api \
 
 ## 🛡️ 3. Boas Práticas de Produção
 
+### API e reconhecimento de alertas
+
+Antes de habilitar o reconhecimento, aplique `sql/07_migracao_reconhecimento_alertas.sql` no schema Oracle. Configure `API_BASE_URL` no serviço Streamlit com a URL privada alcançável da API e use o mesmo valor `JWT_SECRET_KEY` nos dois serviços. Mantenha o segredo apenas no servidor; ele não deve ser exposto ao navegador.
+
 1. **Gestão de Segredos**: Utilize o **GCP Secret Manager** ou **HashiCorp Vault** para injetar as credenciais do Oracle Database e `SECRET_KEY` do JWT sem armazená-las no contêiner.
 2. **HTTPS / TLS**: Ative certificados SSL/TLS automáticos na camada de Ingress / Load Balancer.
 3. **Monitoramento e Logs**: Integre a saída padrão com o **Google Cloud Logging** e **Prometheus** para monitorar a latência de inferência e a taxa de requisições de risco alto.

@@ -12,6 +12,8 @@ A API REST do **AgroRisk AI** foi desenvolvida com **FastAPI**, oferecendo infer
 
 | Método | Endpoint | Autenticação | Descrição |
 | :--- | :--- | :---: | :--- |
+| `GET` | `/api/v1/alertas` | Bearer Token | Lista alertas persistidos e estado de reconhecimento (requer Oracle) |
+| `PATCH` | `/api/v1/alertas/{id_alerta}/reconhecimento` | Bearer Token (GESTOR) | Registra o primeiro reconhecimento no Oracle |
 | `GET` | `/` | Pública | Mensagem de boas-vindas e status da API |
 | `GET` | `/health` | Pública | Health check e diagnóstico de conectividade |
 | `POST` | `/risco` | Opcional/Bearer | Predição de risco de atolamento com persistência |
@@ -154,3 +156,9 @@ Recebe os dados climáticos, parâmetros do solo e perfil do maquinário para ca
   * `400 Bad Request`: Dados com inconsistência física (ex: umidade > 100%, declividade negativa).
   * `422 Unprocessable Entity`: Formato JSON inválido ou tipos incorretos.
   * `500 Internal Server Error`: Falha ao carregar artefatos ML ou timeout de persistência.
+
+## 4. Alertas e reconhecimento pelo gestor
+
+`GET /api/v1/alertas` lista alertas persistidos na tabela `ALERTAS` do Oracle, com `id_alerta`, `id_operacao` e estado de reconhecimento. Aceita `nivel_risco` (`ALTO`, `MEDIO` ou `BAIXO`) e `limite` (1 a 100, padrao 20). Requer JWT com permissao `dashboard:acessar`. Se Oracle estiver indisponivel, retorna `503`; o historico CSV offline nao e misturado nesta resposta.
+
+`PATCH /api/v1/alertas/{id_alerta}/reconhecimento` nao recebe payload. Requer JWT e permissao `alerta:reconhecer`, exclusiva do perfil `GESTOR`. O backend obtem a identidade do subject JWT e horario de `SYSTIMESTAMP` no Oracle. O primeiro reconhecimento e preservado em chamadas repetidas. Retorna `200` com o registro, `401` sem autenticacao, `403` sem permissao, `404` para ID inexistente ou `503` quando Oracle esta indisponivel.

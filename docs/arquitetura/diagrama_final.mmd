@@ -1,0 +1,48 @@
+flowchart TB
+
+    subgraph APRESENTACAO["CAMADA DE APRESENTAÇÃO"]
+        STREAMLIT["Streamlit Dashboard"]
+        SWAGGER["Swagger UI"]
+    end
+
+    subgraph API["CAMADA DE API E SEGURANÇA"]
+        FASTAPI["FastAPI"]
+        JWT["JWT"]
+        RBAC["RBAC"]
+    end
+
+    subgraph SERVICOS["CAMADA DE SERVIÇOS E IA"]
+        RF["Random Forest<br/>Predição de Risco"]
+        ORACLE_PERSIST["Persistência Oracle"]
+    end
+
+    subgraph INTEGRACAO["CAMADA DE INTEGRAÇÃO"]
+        IOT["Sensores IoT"]
+        METEO["Open-Meteo"]
+        VALID["Validadores"]
+    end
+
+    subgraph DADOS["CAMADA DE DADOS"]
+        ORACLE["Oracle Database"]
+        CSV["Arquivos CSV"]
+        PKL["Modelos PKL"]
+    end
+
+    IOT --> VALID
+    METEO --> VALID
+    VALID --> FASTAPI
+    FASTAPI --> RF
+    RF --> ORACLE_PERSIST
+    ORACLE_PERSIST --> ORACLE
+
+    CSV --> RF
+    PKL --> RF
+
+    FASTAPI --> JWT
+    FASTAPI --> RBAC
+
+    FASTAPI --> STREAMLIT
+    FASTAPI --> SWAGGER
+
+    RF --> STREAMLIT
+    ORACLE --> STREAMLIT

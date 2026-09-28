@@ -94,6 +94,28 @@ class RelatorioResponse(BaseModel):
     )
 
 
+class AlertaResponse(BaseModel):
+    """Alerta persistido, incluindo seu estado de reconhecimento."""
+
+    id_alerta: int
+    id_operacao: int | None = None
+    equipamento: str | None = None
+    nivel: str
+    score: float | None = None
+    data: datetime | None = None
+    local: str | None = None
+    reconhecido: bool
+    reconhecido_por: str | None = None
+    reconhecido_em: datetime | None = None
+
+
+class AlertasResponse(BaseModel):
+    """Lista de alertas persistidos."""
+
+    total: int
+    dados: list[AlertaResponse]
+
+
 class ErrorResponse(BaseModel):
     """Resposta de erro padronizada."""
 

@@ -30,6 +30,9 @@ if RAIZ not in sys.path:
 
 from security.audit.logger import audit_logger, TipoEvento
 from security.auth.rate_limiter import rate_limiter
+from security.auth.jwt_handler import JWTHandler
+from security.rbac.roles import Perfil, Permissao, usuario_tem_permissao
+from backend.config import settings
 
 AQUI = os.path.dirname(os.path.abspath(__file__))
 CONFIG_PATH = os.path.join(AQUI, "config_auth.yaml")
@@ -195,6 +198,41 @@ def exigir_login() -> tuple[stauth.Authenticate, Dict[str, Any]]:
         "email": st.session_state.get("email"),
         "papeis": st.session_state.get("roles") or [],
     }
+
+
+def criar_token_api(usuario: Dict[str, Any], papel_requerido: str | None = None) -> str | None:
+    """Assina no servidor um JWT baseado na sessão Streamlit autenticada."""
+    username = usuario.get("username")
+    papeis = {str(papel).strip().lower() for papel in usuario.get("papeis", [])}
+    if not username:
+        return None
+
+    if papel_requerido is not None:
+        papel = papel_requerido.strip().lower()
+        if papel not in papeis:
+            return None
+        try:
+            perfil = Perfil(papel)
+        except ValueError:
+            return None
+        if papel == "gestor" and not usuario_tem_permissao(perfil, Permissao.RECONHECER_ALERTA):
+            return None
+    else:
+        perfil = None
+        for papel in papeis:
+            try:
+                candidato = Perfil(papel)
+            except ValueError:
+                continue
+            if usuario_tem_permissao(candidato, Permissao.ACESSAR_DASHBOARD):
+                perfil = candidato
+                break
+        if perfil is None:
+            return None
+
+    return JWTHandler(settings.jwt_secret_key).criar_access_token(
+        {"sub": str(username), "role": perfil.value}
+    )
 
 
 def render_usuario_sidebar(

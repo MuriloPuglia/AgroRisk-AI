@@ -4,9 +4,9 @@ from typing import Optional
 from backend.config import settings
 from backend.excecoes import registrar_handlers
 from backend.models.request import OperacaoAgricolaRequest
-from backend.models.response import OperacaoResponse, RelatorioResponse
+from backend.models.response import AlertaResponse, AlertasResponse, OperacaoResponse, RelatorioResponse
 from backend.services.historico_local import HistoricoLocal
-from backend.services.persistencia import ServicoPersistencia
+from backend.services.persistencia import BancoEmPausaError, BancoNaoConfiguradoError, ServicoPersistencia
 from backend.services.predicao import ServicoPredicao
 from backend.services.relatorios import ServicoRelatorios
 from backend.usecases.prever_risco import PreverRisco
@@ -358,3 +358,73 @@ def relatorio_tendencia_diaria(
     """Série diária de operações, score médio e alertas de risco ALTO."""
     fonte, dados = servico_relatorios.tendencia_diaria(dias)
     return _relatorio(request, usuario, fonte, dados)
+
+
+def _serializar_alerta(alerta: dict) -> dict:
+    reconhecido_em = alerta.get("reconhecido_em")
+    return {
+        "id_alerta": alerta["id_alerta"],
+        "id_operacao": alerta.get("id_operacao"),
+        "equipamento": alerta.get("equipamento"),
+        "nivel": alerta["nivel_risco"],
+        "score": alerta.get("score_risco"),
+        "data": alerta.get("data_alerta"),
+        "local": alerta.get("regiao"),
+        "reconhecido": reconhecido_em is not None,
+        "reconhecido_por": alerta.get("reconhecido_por"),
+        "reconhecido_em": reconhecido_em,
+    }
+
+
+def _verificar_oracle_alertas() -> None:
+    if not servico_persistencia.configurado:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Reconhecimento de alertas requer Oracle disponível.",
+        )
+
+
+@app.get("/api/v1/alertas", response_model=AlertasResponse, tags=["Alertas"])
+def listar_alertas(
+    nivel_risco: Optional[str] = Query(None, pattern="^(ALTO|MEDIO|BAIXO)$"),
+    limite: int = Query(20, ge=1, le=100),
+    usuario: dict = Depends(requer_permissao(Permissao.ACESSAR_DASHBOARD)),
+):
+    _verificar_oracle_alertas()
+    try:
+        dados = servico_persistencia.listar_alertas(nivel_risco, limite)
+    except (BancoNaoConfiguradoError, BancoEmPausaError):
+        raise HTTPException(status_code=503, detail="Banco de dados indisponível.")
+    alertas = [_serializar_alerta(alerta) for alerta in dados]
+    return {"total": len(alertas), "dados": alertas}
+
+
+@app.patch(
+    "/api/v1/alertas/{id_alerta}/reconhecimento",
+    response_model=AlertaResponse,
+    tags=["Alertas"],
+)
+def reconhecer_alerta(
+    id_alerta: int,
+    request: Request,
+    usuario: dict = Depends(requer_permissao(Permissao.RECONHECER_ALERTA)),
+):
+    _verificar_oracle_alertas()
+    usuario_id = usuario.get("user_id")
+    if not usuario_id:
+        raise HTTPException(status_code=401, detail="Token sem identificação de usuário.")
+    try:
+        alerta = servico_persistencia.reconhecer_alerta(id_alerta, str(usuario_id))
+    except (BancoNaoConfiguradoError, BancoEmPausaError):
+        raise HTTPException(status_code=503, detail="Banco de dados indisponível.")
+    if alerta is None:
+        raise HTTPException(status_code=404, detail="Alerta não encontrado.")
+    audit_logger.registrar_evento(
+        tipo_evento=TipoEvento.ALERTA_RECONHECIDO,
+        usuario_id=str(usuario_id),
+        ip_origem=request.client.host if request.client else None,
+        recurso_acessado=request.url.path,
+        sucesso=True,
+        detalhes={"id_alerta": id_alerta},
+    )
+    return _serializar_alerta(alerta)

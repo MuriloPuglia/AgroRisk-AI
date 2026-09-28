@@ -52,6 +52,7 @@ Para integrar a camada de persistência de dados:
 
 1. Acesse o seu gerenciador de banco de dados (ex: **SQL Developer** ou **DBeaver**).
 2. Execute o script contido em `sql/create_tables.sql` para criar as tabelas estruturadas do projeto (`SENSORES_OPERACAO`, `ALERTAS` e `RISCO_OPERACIONAL`).
+   Para atualizar um schema Oracle existente, execute também `sql/07_migracao_reconhecimento_alertas.sql` com o usuário dono das tabelas. A migração pode ser reaplicada.
 3. (Opcional) Execute o script `sql/inserts_dados.sql` para preencher as tabelas com 300 dados históricos simulados e balanceados para que o dashboard já exiba gráficos analíticos completos.
 
 ### Configuração das Variáveis de Ambiente (`.env`):
@@ -63,8 +64,9 @@ DB_PASSWORD=sua_senha
 DB_DSN=oracle.fiap.com.br:1521/orcl
 
 # Configurações de Segurança da API
-SECRET_KEY=sua_chave_secreta_jwt_aqui
+JWT_SECRET_KEY=sua_chave_secreta_jwt_aqui
 ACCESS_TOKEN_EXPIRE_MINUTES=30
+API_BASE_URL=http://127.0.0.1:8000
 ```
 
 ---

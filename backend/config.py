@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     api_version: str = Field(default="1.0.0")
     api_host: str = Field(default="0.0.0.0")
     api_port: int = Field(default=8000)
+    api_base_url: str = Field(default="http://127.0.0.1:8000")
     log_level: str = Field(default="INFO")
 
     # Caminhos dos modelos de Machine Learning

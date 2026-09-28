@@ -52,6 +52,8 @@ aplicação.
 
 ---
 
+A permissao `alerta:reconhecer` e exclusiva do perfil `GESTOR`. Ela protege `PATCH /api/v1/alertas/{id_alerta}/reconhecimento`; a consulta da lista exige `dashboard:acessar`.
+
 ## 4. Authorization Flow
 
 Quando um usuário tenta acessar uma funcionalidade protegida:
