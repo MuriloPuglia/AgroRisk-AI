@@ -59,6 +59,9 @@ class TestAutenticacao(unittest.TestCase):
         """Configuração inicial dos testes."""
         self.client = TestClient(app)
         self.auth_service = AuthService()
+
+        # Limpar estado do rate limiter entre os testes
+        rate_limiter.resetar_tentativas("testclient")
     
     def test_login_senha_errada(self):
         """Testa login com senha incorreta."""
@@ -106,8 +109,9 @@ class TestAutenticacao(unittest.TestCase):
         )
         
         # Tentar acessar endpoint protegido
-        response = self.client.get(
-            "/risco",  # Endpoint que requer autenticação
+        response = self.client.post(
+            "/risco",
+            json=PAYLOAD_RISCO,
             headers={"Authorization": f"Bearer {token}"}
         )
         
@@ -117,10 +121,23 @@ class TestAutenticacao(unittest.TestCase):
 
 class TestRBAC(unittest.TestCase):
     """Testes de Role-Based Access Control."""
+
+    def test_reconhecer_alerta_e_permissao_exclusiva_do_gestor(self):
+        for perfil in Perfil:
+            with self.subTest(perfil=perfil.value):
+                esperado = perfil == Perfil.GESTOR
+                self.assertEqual(
+                    usuario_tem_permissao(perfil, Permissao.RECONHECER_ALERTA),
+                    esperado,
+                )
     
     def setUp(self):
         """Configuração inicial dos testes."""
         self.client = TestClient(app)
+        self.auth_service = AuthService()
+
+        # Limpar estado do rate limiter entre os testes
+        rate_limiter.resetar_tentativas("testclient")
     
     def _obter_token(self, login: str, senha: str) -> str:
         """Obtém token JWT para um usuário."""
@@ -199,6 +216,7 @@ class TestAuditoria(unittest.TestCase):
     def setUp(self):
         """Configuração inicial dos testes."""
         self.client = TestClient(app)
+        rate_limiter.resetar_tentativas("testclient")
     
     def test_login_gera_log(self):
         """Testa que login bem-sucedido gera registro em auditoria."""
@@ -263,7 +281,7 @@ class TestRateLimit(unittest.TestCase):
     
     def test_rate_limit_brute_force(self):
         """Testa que rate limit bloqueia após muitas tentativas."""
-        ip_teste = "127.0.0.1"
+        ip_teste = "testclient"
         
         # Resetar rate limiter
         rate_limiter.resetar_tentativas(ip_teste)

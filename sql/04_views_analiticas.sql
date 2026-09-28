@@ -1,143 +1,317 @@
--- =========================================================
--- AGRORISK - SPRINT 3
--- ENGENHARIA DE DADOS
--- 04 - VIEWS ANALITICAS
--- =========================================================
+-- ============================================================
+-- 04_views_analiticas.sql
+-- AgroRisk-AI - Sprint 4
+-- Views analíticas para dashboard e análise de risco
+-- ============================================================
 
 
--- =========================================================
--- 1. RESUMO DE RISCO POR EQUIPAMENTO
--- =========================================================
+-- ============================================================
+-- 1. RISCO POR EQUIPAMENTO
+-- ============================================================
 
-CREATE OR REPLACE VIEW vw_risco_equipamentos AS
+CREATE OR REPLACE VIEW VW_RISCO_POR_EQUIPAMENTO AS
+
 SELECT
-    equipamento,
-    COUNT(*) AS total_analises,
+    s.EQUIPAMENTO,
 
-    SUM(
-        CASE
-            WHEN classificacao = 'ALTO' THEN 1
-            ELSE 0
-        END
-    ) AS total_alto,
+    COUNT(*) AS TOTAL_OPERACOES,
 
-    SUM(
-        CASE
-            WHEN classificacao = 'MEDIO' THEN 1
-            ELSE 0
-        END
-    ) AS total_medio,
+    ROUND(
+        SUM(
+            CASE
+                WHEN a.NIVEL_RISCO = 'ALTO'
+                THEN 1
+                ELSE 0
+            END
+        ) * 100 / COUNT(*),
+        2
+    ) AS PCT_ALTO,
 
-    SUM(
-        CASE
-            WHEN classificacao = 'BAIXO' THEN 1
-            ELSE 0
-        END
-    ) AS total_baixo,
+    ROUND(
+        SUM(
+            CASE
+                WHEN a.NIVEL_RISCO = 'MEDIO'
+                THEN 1
+                ELSE 0
+            END
+        ) * 100 / COUNT(*),
+        2
+    ) AS PCT_MEDIO,
 
-    ROUND(AVG(score_risco), 2) AS score_medio,
+    ROUND(
+        SUM(
+            CASE
+                WHEN a.NIVEL_RISCO = 'BAIXO'
+                THEN 1
+                ELSE 0
+            END
+        ) * 100 / COUNT(*),
+        2
+    ) AS PCT_BAIXO,
 
-    MIN(score_risco) AS menor_score,
+    ROUND(
+        AVG(a.SCORE_RISCO),
+        2
+    ) AS SCORE_MEDIO
 
-    MAX(score_risco) AS maior_score
+FROM SENSORES_OPERACAO s
 
-FROM risco_operacional
+LEFT JOIN (
 
-GROUP BY equipamento;
-
-
--- =========================================================
--- 2. DASHBOARD DE RISCO
--- =========================================================
-
-CREATE OR REPLACE VIEW vw_dashboard_risco AS
-SELECT
-    classificacao,
-
-    COUNT(*) AS total_analises,
-
-    ROUND(AVG(score_risco), 2) AS score_medio,
-
-    MIN(score_risco) AS score_minimo,
-
-    MAX(score_risco) AS score_maximo
-
-FROM risco_operacional
-
-GROUP BY classificacao;
-
-
--- =========================================================
--- 3. ALERTAS CRITICOS
--- =========================================================
-
-CREATE OR REPLACE VIEW vw_alertas_criticos AS
-SELECT
-    id,
-    equipamento,
-    nivel_alerta,
-    mensagem,
-    data_alerta,
-    id_operacao
-
-FROM alertas
-
-WHERE nivel_alerta = 'CRITICO';
-
-
--- =========================================================
--- 4. RESUMO DOS SENSORES POR EQUIPAMENTO
--- =========================================================
-
-CREATE OR REPLACE VIEW vw_resumo_sensores AS
-SELECT
-    equipamento,
-
-    COUNT(*) AS total_coletas,
-
-    ROUND(AVG(chuva_72h), 2) AS chuva_media,
-
-    ROUND(AVG(umidade_solo), 2) AS umidade_media,
-
-    ROUND(AVG(declividade), 2) AS declividade_media,
-
-    ROUND(AVG(distancia_agua), 2) AS distancia_media_agua,
-
-    ROUND(AVG(temperatura), 2) AS temperatura_media,
-
-    MIN(data_coleta) AS primeira_coleta,
-
-    MAX(data_coleta) AS ultima_coleta
-
-FROM sensores_operacao
-
-GROUP BY equipamento;
-
-
--- =========================================================
--- 5. ULTIMO RISCO DE CADA EQUIPAMENTO
--- =========================================================
-
-CREATE OR REPLACE VIEW vw_ultimo_risco_equipamento AS
-SELECT
-    id,
-    equipamento,
-    score_risco,
-    classificacao,
-    recomendacao,
-    data_analise,
-    id_operacao
-
-FROM (
     SELECT
-        r.*,
+        ID_OPERACAO,
+        NIVEL_RISCO,
+        SCORE_RISCO,
+        DATA_ALERTA,
 
         ROW_NUMBER() OVER (
-            PARTITION BY equipamento
-            ORDER BY data_analise DESC, id DESC
-        ) AS rn
+            PARTITION BY ID_OPERACAO
+            ORDER BY DATA_ALERTA DESC
+        ) AS RN
 
-    FROM risco_operacional r
+    FROM ALERTAS
+
+) a
+    ON a.ID_OPERACAO = s.ID
+   AND a.RN = 1
+
+GROUP BY
+    s.EQUIPAMENTO;
+
+
+-- ============================================================
+-- 2. RISCO POR REGIÃO
+-- ============================================================
+
+CREATE OR REPLACE VIEW VW_RISCO_POR_REGIAO AS
+
+SELECT
+    s.REGIAO,
+
+    COUNT(*) AS TOTAL_OPERACOES,
+
+    ROUND(
+        SUM(
+            CASE
+                WHEN a.NIVEL_RISCO = 'ALTO'
+                THEN 1
+                ELSE 0
+            END
+        ) * 100 / COUNT(*),
+        2
+    ) AS PCT_ALTO,
+
+    ROUND(
+        SUM(
+            CASE
+                WHEN a.NIVEL_RISCO = 'MEDIO'
+                THEN 1
+                ELSE 0
+            END
+        ) * 100 / COUNT(*),
+        2
+    ) AS PCT_MEDIO,
+
+    ROUND(
+        SUM(
+            CASE
+                WHEN a.NIVEL_RISCO = 'BAIXO'
+                THEN 1
+                ELSE 0
+            END
+        ) * 100 / COUNT(*),
+        2
+    ) AS PCT_BAIXO,
+
+    ROUND(
+        AVG(a.SCORE_RISCO),
+        2
+    ) AS SCORE_MEDIO
+
+FROM SENSORES_OPERACAO s
+
+LEFT JOIN (
+
+    SELECT
+        ID_OPERACAO,
+        NIVEL_RISCO,
+        SCORE_RISCO,
+        DATA_ALERTA,
+
+        ROW_NUMBER() OVER (
+            PARTITION BY ID_OPERACAO
+            ORDER BY DATA_ALERTA DESC
+        ) AS RN
+
+    FROM ALERTAS
+
+) a
+    ON a.ID_OPERACAO = s.ID
+   AND a.RN = 1
+
+GROUP BY
+    s.REGIAO;
+
+
+-- ============================================================
+-- 3. RISCO POR TIPO DE OPERAÇÃO
+-- Tipo de solo × tipo de pneu × equipamento
+-- ============================================================
+
+CREATE OR REPLACE VIEW VW_RISCO_POR_TIPO_OPERACAO AS
+
+SELECT
+    s.TIPO_SOLO,
+    s.TIPO_PNEU,
+    s.EQUIPAMENTO,
+
+    COUNT(*) AS TOTAL_OPERACOES,
+
+    ROUND(
+        AVG(a.SCORE_RISCO),
+        2
+    ) AS SCORE_MEDIO,
+
+    SUM(
+        CASE
+            WHEN a.NIVEL_RISCO = 'ALTO'
+            THEN 1
+            ELSE 0
+        END
+    ) AS QTD_ALTO,
+
+    SUM(
+        CASE
+            WHEN a.NIVEL_RISCO = 'MEDIO'
+            THEN 1
+            ELSE 0
+        END
+    ) AS QTD_MEDIO,
+
+    SUM(
+        CASE
+            WHEN a.NIVEL_RISCO = 'BAIXO'
+            THEN 1
+            ELSE 0
+        END
+    ) AS QTD_BAIXO
+
+FROM SENSORES_OPERACAO s
+
+LEFT JOIN (
+
+    SELECT
+        ID_OPERACAO,
+        NIVEL_RISCO,
+        SCORE_RISCO,
+        DATA_ALERTA,
+
+        ROW_NUMBER() OVER (
+            PARTITION BY ID_OPERACAO
+            ORDER BY DATA_ALERTA DESC
+        ) AS RN
+
+    FROM ALERTAS
+
+) a
+    ON a.ID_OPERACAO = s.ID
+   AND a.RN = 1
+
+GROUP BY
+    s.TIPO_SOLO,
+    s.TIPO_PNEU,
+    s.EQUIPAMENTO;
+
+
+-- ============================================================
+-- 4. TENDÊNCIA DIÁRIA
+-- ============================================================
+
+CREATE OR REPLACE VIEW VW_TENDENCIA_DIARIA AS
+
+SELECT
+    TRUNC(s.DATA_COLETA) AS DATA,
+
+    COUNT(*) AS TOTAL_OPERACOES,
+
+    ROUND(
+        AVG(a.SCORE_RISCO),
+        2
+    ) AS SCORE_MEDIO,
+
+    SUM(
+        CASE
+            WHEN a.NIVEL_RISCO = 'ALTO'
+            THEN 1
+            ELSE 0
+        END
+    ) AS ALERTAS_ALTO
+
+FROM SENSORES_OPERACAO s
+
+LEFT JOIN (
+
+    SELECT
+        ID_OPERACAO,
+        NIVEL_RISCO,
+        SCORE_RISCO,
+        DATA_ALERTA,
+
+        ROW_NUMBER() OVER (
+            PARTITION BY ID_OPERACAO
+            ORDER BY DATA_ALERTA DESC
+        ) AS RN
+
+    FROM ALERTAS
+
+) a
+    ON a.ID_OPERACAO = s.ID
+   AND a.RN = 1
+
+GROUP BY
+    TRUNC(s.DATA_COLETA);
+
+
+-- ============================================================
+-- 5. TOP 10 ALERTAS CRÍTICOS
+-- ============================================================
+
+CREATE OR REPLACE VIEW VW_TOP10_ALERTAS_CRITICOS AS
+
+SELECT
+    ID_OPERACAO,
+    EQUIPAMENTO,
+    NIVEL_RISCO,
+    SCORE_RISCO,
+    PROB_ALTO,
+    PROB_MEDIO,
+    PROB_BAIXO,
+    MENSAGEM_ALERTA,
+    DATA_ALERTA
+
+FROM (
+
+    SELECT
+        a.ID_OPERACAO,
+        a.EQUIPAMENTO,
+        a.NIVEL_RISCO,
+        a.SCORE_RISCO,
+        a.PROB_ALTO,
+        a.PROB_MEDIO,
+        a.PROB_BAIXO,
+        a.MENSAGEM_ALERTA,
+        a.DATA_ALERTA,
+
+        ROW_NUMBER() OVER (
+            ORDER BY
+                a.DATA_ALERTA DESC,
+                a.SCORE_RISCO DESC
+        ) AS RN
+
+    FROM ALERTAS a
+
+    WHERE a.NIVEL_RISCO = 'ALTO'
+
 )
 
-WHERE rn = 1;
+WHERE RN <= 10;

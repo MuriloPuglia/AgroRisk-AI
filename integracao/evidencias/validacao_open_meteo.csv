@@ -1,0 +1,11 @@
+cidade,lat,lon,status,temperatura,chuva_72h,tempo_resposta_ms,origem
+Campinas/SP,-22.9099,-47.0626,ok,27.7,0.7,507.63,open-meteo
+Ribeirão Preto/SP,-21.1775,-47.8103,ok,31.1,1.1,126.79,open-meteo
+Sorriso/MT,-12.5428,-55.7211,ok,34.4,1.7,129.95,open-meteo
+Rio Verde/GO,-17.7981,-50.9281,ok,30.9,1.4,158.02,open-meteo
+Londrina/PR,-23.3045,-51.1696,ok,29.3,0.0,176.9,open-meteo
+Uberaba/MG,-19.7475,-47.9319,ok,30.5,4.4,130.74,open-meteo
+Dourados/MS,-22.2211,-54.8056,ok,31.8,1.7,123.33,open-meteo
+Passo Fundo/RS,-28.2624,-52.409,ok,25.5,0.0,123.46,open-meteo
+Barreiras/BA,-12.144,-44.9968,ok,33.4,0.1,156.06,open-meteo
+Balsas/MA,-7.5321,-46.0372,ok,30.7,22.1,131.51,open-meteo

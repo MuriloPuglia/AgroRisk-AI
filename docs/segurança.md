@@ -137,6 +137,10 @@ def prever_risco(
 
 ---
 
+### 4.4 Reconhecimento de alertas
+
+A permissão `alerta:reconhecer` é concedida somente ao perfil `GESTOR` e protege `PATCH /api/v1/alertas/{id_alerta}/reconhecimento`. O identificador do reconhecedor vem do subject do JWT assinado; usuário e horário enviados pelo navegador não são confiáveis. O dashboard emite o JWT no servidor a partir da sessão autenticada.
+
 ## 5. Password Security
 
 ### 5.1 Armazenamento

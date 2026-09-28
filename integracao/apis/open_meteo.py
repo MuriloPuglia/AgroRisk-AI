@@ -23,6 +23,8 @@ from integracao.normalizacao.transformadores import somar_chuva_72h, transformar
 
 from .base_client import APIClientBase, APIException
 
+import time
+
 # UFs mais comuns em operação agrícola → admin1 retornado pelo geocoding
 _UF_ADMIN1 = {
     "SP": "São Paulo",
@@ -47,17 +49,51 @@ class OpenMeteoClient(APIClientBase):
         cfg = carregar_fontes().get("open_meteo", {})
         super().__init__(
             base_url=str(cfg.get("base_url", "https://api.open-meteo.com/v1")),
-            timeout=int(cfg.get("timeout", 15)),
+            timeout=(10, 30),
             max_retries=int(cfg.get("max_retries", 3)),
             retry_delay=1.0,
             cache_ttl_minutes=int(cfg.get("cache_ttl_minutes", 30)),
         )
         self._geocoding = APIClientBase(
             base_url=str(cfg.get("geocoding_url", "https://geocoding-api.open-meteo.com/v1")),
-            timeout=int(cfg.get("timeout", 15)),
+            timeout=(10, 30),
             max_retries=int(cfg.get("max_retries", 3)),
             cache_ttl_minutes=24 * 60,
         )
+      
+    def health_check(self) -> Dict:
+        """Verifica a conectividade com a Open-Meteo e mede a latência."""
+        inicio = time.perf_counter()
+
+        try:
+          self.get(
+              "forecast",
+              params={
+                  "latitude": 0,
+                  "longitude": 0,
+                  "current": "temperature_2m",
+                  "timezone": "UTC",
+              },
+              use_cache=False,
+          )
+
+          latencia_ms = round((time.perf_counter() - inicio) * 1000, 2)
+
+          return {
+            "status": "ok",
+            "latencia_ms": latencia_ms,
+          }
+
+        except Exception as err:
+            latencia_ms = round((time.perf_counter() - inicio) * 1000, 2)
+
+            return {
+              "status": "erro",
+              "latencia_ms": latencia_ms,
+              "erro": str(err),
+            }
+
+  
 
     def obter_dados_localizacao(
         self,
@@ -81,6 +117,7 @@ class OpenMeteoClient(APIClientBase):
 
         try:
             bruto = self.get("forecast", params=params)
+            self._validar_resposta(bruto)
         except APIException as err:
             raise APIException(f"Erro ao obter dados climáticos: {err}") from err
 
@@ -119,6 +156,40 @@ class OpenMeteoClient(APIClientBase):
 
         return float(escolhido["latitude"]), float(escolhido["longitude"])
 
+
+    def _validar_resposta(self, response: Dict) -> None:
+        """Valida os campos essenciais retornados pela Open-Meteo."""
+        current = response.get("current")
+
+        if not isinstance(current, dict):
+            raise APIException("Resposta Open-Meteo sem o campo 'current'.")
+
+        campos_current = [
+            "temperature_2m",
+            "relative_humidity_2m",
+            "precipitation",
+            "time",
+        ]
+
+        campos_faltantes = [
+            campo for campo in campos_current
+            if campo not in current
+        ]
+
+        hourly = response.get("hourly")
+
+        if not isinstance(hourly, dict):
+            campos_faltantes.append("hourly")
+        elif "precipitation" not in hourly:
+            campos_faltantes.append("hourly.precipitation")
+
+        if campos_faltantes:
+            raise APIException(
+                "Resposta Open-Meteo incompleta. "
+                f"Campos ausentes: {', '.join(campos_faltantes)}"
+            )
+  
+    
     def _normalizar_resposta(
         self,
         response: Dict,

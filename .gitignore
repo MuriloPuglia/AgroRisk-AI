@@ -41,6 +41,7 @@ dashboard/config_auth.yaml
 *.log
 logs/
 .cache/
+data/historico/
 
 # ─── Editores e SO ─────────────────────────────────────────────────────────────
 .obsidian
@@ -54,3 +55,4 @@ desktop.ini
 temp/
 entrega_24_agosto/
 docs/apresentacao/
+security/auth/blacklist.json

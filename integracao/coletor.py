@@ -21,6 +21,7 @@ from integracao.contrato import CIDADES_GLEBA, COORDENADAS_PADRAO, extrair_featu
 from integracao.normalizacao.unificador import unificar
 from integracao.simuladores.iot_sensores import SimuladorIoT
 from integracao.validadores.entrada import ResultadoValidacao, validar_operacao
+from integracao.validadores.rastreabilidade import adicionar_rastreabilidade
 
 
 @dataclass
@@ -136,6 +137,9 @@ class ColetorFontes:
             "timestamp_clima": (clima_norm or {}).get("timestamp"),
             "umidade_relativa": (clima_norm or {}).get("umidade_relativa"),
         }
+
+        metadata = adicionar_rastreabilidade(metadata)
+
         return Coleta(
             operacao=extrair_features(bruto),
             metadata=metadata,

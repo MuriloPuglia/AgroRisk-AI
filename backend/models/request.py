@@ -125,7 +125,12 @@ class OperacaoAgricolaRequest(BaseModel):
         description="ID da gleba (opcional)"
     )
 
-    @field_validator("operador_id", "gleba_id")
+    regiao: str | None = Field(
+        default=None,
+        description="Região da operação no formato Cidade/UF (opcional)"
+    )
+
+    @field_validator("operador_id", "gleba_id", "regiao")
     @classmethod
     def sanitizar_textos(cls, v: str | None) -> str | None:
         if v is None:
@@ -161,7 +166,8 @@ class OperacaoAgricolaRequest(BaseModel):
                 "historico_atolamentos": 3,
                 "fonte_dados": "IOT",
                 "operador_id": "OP-001",
-                "gleba_id": "GL-045"
+                "gleba_id": "GL-045",
+                "regiao": "Sorriso/MT"
             }
         }
     }

@@ -76,6 +76,46 @@ class OperacaoResponse(BaseModel):
     )
 
 
+class RelatorioResponse(BaseModel):
+    """Relatório agregado de risco consumido pelo dashboard."""
+
+    fonte: Literal["oracle", "historico_local"] = Field(
+        ...,
+        description="Origem dos dados: views do Oracle ou histórico local (modo offline)"
+    )
+
+    gerado_em: datetime = Field(default_factory=datetime.now)
+
+    total_registros: int
+
+    dados: list[dict] = Field(
+        ...,
+        description="Linhas do relatório, com os mesmos campos das views analíticas"
+    )
+
+
+class AlertaResponse(BaseModel):
+    """Alerta persistido, incluindo seu estado de reconhecimento."""
+
+    id_alerta: int
+    id_operacao: int | None = None
+    equipamento: str | None = None
+    nivel: str
+    score: float | None = None
+    data: datetime | None = None
+    local: str | None = None
+    reconhecido: bool
+    reconhecido_por: str | None = None
+    reconhecido_em: datetime | None = None
+
+
+class AlertasResponse(BaseModel):
+    """Lista de alertas persistidos."""
+
+    total: int
+    dados: list[AlertaResponse]
+
+
 class ErrorResponse(BaseModel):
     """Resposta de erro padronizada."""
 

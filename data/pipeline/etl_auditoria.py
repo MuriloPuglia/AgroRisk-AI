@@ -1,206 +1,206 @@
-import os
-import oracledb
+# -*- coding: utf-8 -*-
+"""
+etl_auditoria.py
+----------------
+Pipeline de Auditoria, Rastreabilidade e Hash SHA-256
+do projeto AgroRisk-AI - Sprint 4.
 
-def conectar():
-    connection = oracledb.connect(
-        user=os.getenv("ORACLE_USER"),
-        password=os.getenv("ORACLE_PASSWORD"),
-        dsn=os.getenv("ORACLE_DSN")
+Registra:
+- data de ingestão;
+- origem dos dados;
+- versão dos dados;
+- usuário responsável pela ingestão;
+- hash SHA-256 dos campos de entrada.
+"""
+
+import hashlib
+from datetime import datetime
+from pathlib import Path
+
+import pandas as pd
+
+
+# ============================================================
+# CONFIGURAÇÃO
+# ============================================================
+
+BASE_DIR = Path(__file__).resolve().parents[2]
+
+DATA_DIR = BASE_DIR / "data"
+RELATORIOS_DIR = DATA_DIR / "relatorios"
+
+RELATORIOS_DIR.mkdir(
+    parents=True,
+    exist_ok=True
+)
+
+INPUT_CSV = (
+    DATA_DIR /
+    "dataset_agrorisk_validado.csv"
+)
+
+if not INPUT_CSV.exists():
+    INPUT_CSV = (
+        DATA_DIR /
+        "dataset_agrorisk.csv"
     )
 
-    return connection
-  
-
-def contar_registros(cursor, tabela):
-    tabelas_permitidas = {
-        "sensores_operacao",
-        "risco_operacional",
-        "alertas"
-    }
-
-    if tabela not in tabelas_permitidas:
-        raise ValueError("Tabela nao permitida.")
-
-    cursor.execute(f"SELECT COUNT(*) FROM {tabela}")
-
-    return cursor.fetchone()[0]
+OUTPUT_AUDITORIA_CSV = (
+    DATA_DIR /
+    "dataset_agrorisk_auditado.csv"
+)
 
 
-def contar_legados_risco(cursor):
-    cursor.execute("""
-        SELECT COUNT(*)
-        FROM risco_operacional
-        WHERE id_operacao IS NULL
-    """)
+# ============================================================
+# HASH SHA-256
+# ============================================================
 
-    return cursor.fetchone()[0]
+def gerar_hash_sha256(row) -> str:
+    """
+    Gera SHA-256 determinístico a partir dos campos
+    de entrada relevantes do registro.
+    """
 
+    campos = [
+        "id",
+        "equipamento",
+        "chuva_72h",
+        "umidade_solo",
+        "declividade",
+        "distancia_agua",
+        "temperatura",
+        "tipo_solo",
+        "tipo_pneu",
+        "peso_equipamento",
+        "hora_operacao",
+        "historico_atolamentos",
+        "fonte_dados",
+        "data_coleta",
+        "nivel_risco",
+        "regiao"
+    ]
 
-def contar_legados_alerta(cursor):
-    cursor.execute("""
-        SELECT COUNT(*)
-        FROM alertas
-        WHERE id_operacao IS NULL
-    """)
+    conteudo = "|".join(
+        str(row.get(campo, ""))
+        for campo in campos
+    )
 
-    return cursor.fetchone()[0]
-
-
-def riscos_orfaos(cursor):
-    cursor.execute("""
-        SELECT COUNT(*)
-        FROM risco_operacional r
-        WHERE r.id_operacao IS NOT NULL
-          AND NOT EXISTS (
-              SELECT 1
-              FROM sensores_operacao s
-              WHERE s.id = r.id_operacao
-          )
-    """)
-
-    return cursor.fetchone()[0]
-
-
-def alertas_orfaos(cursor):
-    cursor.execute("""
-        SELECT COUNT(*)
-        FROM alertas a
-        WHERE a.id_operacao IS NOT NULL
-          AND NOT EXISTS (
-              SELECT 1
-              FROM sensores_operacao s
-              WHERE s.id = a.id_operacao
-          )
-    """)
-
-    return cursor.fetchone()[0]
+    return hashlib.sha256(
+        conteudo.encode("utf-8")
+    ).hexdigest()
 
 
-def datas_nulas(cursor):
-    cursor.execute("""
-        SELECT
-            (
-                SELECT COUNT(*)
-                FROM sensores_operacao
-                WHERE data_coleta IS NULL
-            )
-            +
-            (
-                SELECT COUNT(*)
-                FROM risco_operacional
-                WHERE data_analise IS NULL
-            )
-            +
-            (
-                SELECT COUNT(*)
-                FROM alertas
-                WHERE data_alerta IS NULL
-            )
-        FROM dual
-    """)
-
-    return cursor.fetchone()[0]
-
+# ============================================================
+# FUNÇÃO PRINCIPAL
+# ============================================================
 
 def executar_auditoria():
-    connection = None
-    cursor = None
 
-    try:
-        connection = conectar()
-        cursor = connection.cursor()
+    print("=" * 65)
+    print(
+        "  ETL [3/3] — Auditoria e "
+        "Rastreabilidade SHA-256 (AgroRisk)"
+    )
+    print("=" * 65)
 
-        total_sensores = contar_registros(
-            cursor,
-            "sensores_operacao"
-        )
+    if not INPUT_CSV.exists():
 
-        total_riscos = contar_registros(
-            cursor,
-            "risco_operacional"
-        )
-
-        total_alertas = contar_registros(
-            cursor,
-            "alertas"
-        )
-
-        riscos_legados = contar_legados_risco(cursor)
-        alertas_legados = contar_legados_alerta(cursor)
-
-        total_riscos_orfaos = riscos_orfaos(cursor)
-        total_alertas_orfaos = alertas_orfaos(cursor)
-
-        total_datas_nulas = datas_nulas(cursor)
-
-        print("===================================")
-        print("AGORISK - PIPELINE DE AUDITORIA")
-        print("===================================")
-
-        print("\nVOLUME HISTORICO")
-        print("-----------------------------------")
-        print(f"Operacoes armazenadas: {total_sensores}")
-        print(f"Scores armazenados: {total_riscos}")
-        print(f"Alertas armazenados: {total_alertas}")
-
-        print("\nREGISTROS LEGADOS")
-        print("-----------------------------------")
         print(
-            f"Scores antigos sem ID_OPERACAO: "
-            f"{riscos_legados}"
-        )
-        print(
-            f"Alertas antigos sem ID_OPERACAO: "
-            f"{alertas_legados}"
+            f"❌ Arquivo de entrada não encontrado: "
+            f"{INPUT_CSV}"
         )
 
-        print("\nINTEGRIDADE REFERENCIAL")
-        print("-----------------------------------")
-        print(
-            f"Riscos orfaos: "
-            f"{total_riscos_orfaos}"
-        )
-        print(
-            f"Alertas orfaos: "
-            f"{total_alertas_orfaos}"
-        )
-        print(
-            f"Registros com data nula: "
-            f"{total_datas_nulas}"
-        )
+        return False
 
-        total_problemas = (
-            total_riscos_orfaos
-            + total_alertas_orfaos
-            + total_datas_nulas
-        )
+    df = pd.read_csv(INPUT_CSV)
 
-        print("-----------------------------------")
+    # --------------------------------------------------------
+    # METADADOS DE AUDITORIA
+    # --------------------------------------------------------
 
-        if total_problemas == 0:
-            print("STATUS: OK")
-            print("Integridade historica validada.")
-        else:
-            print("STATUS: ATENCAO")
-            print(
-                f"Problemas encontrados: "
-                f"{total_problemas}"
-            )
+    data_agora = datetime.now().strftime(
+        "%Y-%m-%d %H:%M:%S"
+    )
 
-    except oracledb.Error as erro:
-        print("Erro ao acessar Oracle:")
-        print(erro)
+    df["data_ingestao"] = data_agora
 
-    except ValueError as erro:
-        print("Erro de validacao:")
-        print(erro)
+    df["origem"] = "pipeline_etl_v4"
 
-    finally:
-        if cursor:
-            cursor.close()
+    df["versao_dado"] = (
+        "1.0.0"
+    )
 
-        if connection:
-            connection.close()
+    import os
+
+    df["usuario_ingestao"] = os.getenv(
+    "AGRORISK_USUARIO",
+    "rm570058_ana"
+)
+
+    # --------------------------------------------------------
+    # HASH INDIVIDUAL
+    # --------------------------------------------------------
+
+    df["hash_registro"] = df.apply(
+        gerar_hash_sha256,
+        axis=1
+    )
+
+    # --------------------------------------------------------
+    # SALVAMENTO
+    # --------------------------------------------------------
+
+    df.to_csv(
+        OUTPUT_AUDITORIA_CSV,
+        index=False,
+        encoding="utf-8"
+    )
+
+    # --------------------------------------------------------
+    # RESULTADO
+    # --------------------------------------------------------
+
+    print(
+        "✅ Auditoria e Hashing concluídos "
+        "com sucesso!"
+    )
+
+    print(
+        f"   • Total de Registros Auditados : "
+        f"{len(df)}"
+    )
+
+    print(
+        "   • Algoritmo de Hash            : "
+        "SHA-256"
+    )
+
+    print(
+        f"   • Data de Ingestão              : "
+        f"{data_agora}"
+    )
+
+    print(
+        f"   • Origem                        : "
+        f"pipeline_etl_v4"
+    )
+
+    print(
+        f"   • Versão                        : "
+        f"1.0.0"
+    )
+
+    print(
+        f"   • Usuário                       : "
+        f"rm570058_ana"
+    )
+
+    print(
+        f"   • Output Auditado               : "
+        f"{OUTPUT_AUDITORIA_CSV}\n"
+    )
+
+    return True
 
 
 if __name__ == "__main__":

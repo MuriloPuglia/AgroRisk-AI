@@ -22,6 +22,7 @@ class Permissao(str, Enum):
     EXECUTAR_PREVISAO = "previsao:executar"
     ACESSAR_DASHBOARD = "dashboard:acessar"
     EXPORTAR_DADOS = "dados:exportar"
+    RECONHECER_ALERTA = "alerta:reconhecer"
     PAINEL_ADMIN = "admin:painel"
     CONSULTAR_LOGS = "auditoria:consultar"
     GERENCIAR_USUARIOS = "usuarios:gerenciar"
@@ -42,6 +43,7 @@ PERMISSOES_POR_PERFIL: Dict[Perfil, Set[Permissao]] = {
         Permissao.EXECUTAR_PREVISAO,
         Permissao.ACESSAR_DASHBOARD,
         Permissao.EXPORTAR_DADOS,
+        Permissao.RECONHECER_ALERTA,
     },
 
     Perfil.OPERADOR: {

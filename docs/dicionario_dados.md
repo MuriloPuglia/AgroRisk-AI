@@ -115,6 +115,8 @@ Armazena alertas relacionados às operações agrícolas e aos riscos identifica
 | `MENSAGEM` | VARCHAR2(300) | Descrição ou orientação associada ao alerta. |
 | `DATA_ALERTA` | TIMESTAMP | Data e horário da geração do alerta. |
 | `ID_OPERACAO` | NUMBER | Identificador da operação relacionada ao alerta. Foreign Key para `SENSORES_OPERACAO(ID)`. |
+| `RECONHECIDO_POR` | VARCHAR2(128) | Subject do usuario GESTOR autenticado que fez o primeiro reconhecimento; nulo enquanto pendente. |
+| `RECONHECIDO_EM` | TIMESTAMP WITH TIME ZONE | Data e hora definida pelo Oracle no primeiro reconhecimento; nulo enquanto pendente. |
 
 ### Regras de Integridade
 
