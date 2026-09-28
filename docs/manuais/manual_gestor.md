@@ -138,6 +138,10 @@ A página apresenta os alertas ALTO disponíveis no conjunto de dados analisado,
 - localização, quando disponível;
 - recomendação preventiva.
 
+### Visto pelo gestor
+
+Somente o perfil GESTOR pode reconhecer um alerta. O sistema registra o usuário autenticado e a data/hora fornecida pelo Oracle, vinculados ao `ID_ALERTA` real. A persistência depende da API conectada ao Oracle. No modo offline, os alertas locais ficam disponíveis somente para consulta e a ação de reconhecimento fica indisponível.
+
 ### Critérios de recomendação
 
 | Nível | Score | Recomendação |

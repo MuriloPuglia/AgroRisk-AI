@@ -117,6 +117,15 @@ class TestAutenticacao(unittest.TestCase):
 
 class TestRBAC(unittest.TestCase):
     """Testes de Role-Based Access Control."""
+
+    def test_reconhecer_alerta_e_permissao_exclusiva_do_gestor(self):
+        for perfil in Perfil:
+            with self.subTest(perfil=perfil.value):
+                esperado = perfil == Perfil.GESTOR
+                self.assertEqual(
+                    usuario_tem_permissao(perfil, Permissao.RECONHECER_ALERTA),
+                    esperado,
+                )
     
     def setUp(self):
         """Configuração inicial dos testes."""
@@ -263,7 +272,8 @@ class TestRateLimit(unittest.TestCase):
     
     def test_rate_limit_brute_force(self):
         """Testa que rate limit bloqueia após muitas tentativas."""
-        ip_teste = "127.0.0.1"
+        # Starlette TestClient usa "testclient" como IP de origem.
+        ip_teste = "testclient"
         
         # Resetar rate limiter
         rate_limiter.resetar_tentativas(ip_teste)

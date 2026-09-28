@@ -546,6 +546,13 @@ curl -X POST "http://localhost:8000/risco" \
 | `GET /api/v1/relatorios/risco-por-regiao` | Risco por região |
 | `GET /api/v1/relatorios/tendencia-diaria?dias=30` | Tendência diária de operações, score e alertas |
 
+### Alertas e reconhecimento
+
+- `GET /api/v1/alertas`: lista alertas persistidos no Oracle e seu estado de reconhecimento.
+- `PATCH /api/v1/alertas/{id_alerta}/reconhecimento`: reconhecimento idempotente exclusivo para GESTOR.
+
+A listagem com `ID_ALERTA` e o reconhecimento persistente dependem da API conectada ao Oracle. Se o Oracle estiver indisponivel, o dashboard continua em modo offline para consulta, mas **Visto pelo gestor** fica indisponivel. Em bancos Oracle existentes, aplique `sql/07_migracao_reconhecimento_alertas.sql` antes de usar o reconhecimento.
+
 Mais exemplos:
 
 - [Documentação de Endpoints](docs/api/endpoints.md)

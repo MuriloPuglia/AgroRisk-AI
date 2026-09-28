@@ -53,6 +53,8 @@ erDiagram
         VARCHAR2 MENSAGEM
         TIMESTAMP DATA_ALERTA
         NUMBER ID_OPERACAO FK
+        VARCHAR2 RECONHECIDO_POR
+        TIMESTAMP_TZ RECONHECIDO_EM
     }
 ```
 
@@ -124,6 +126,8 @@ Essa relação permite identificar qual conjunto de dados de entrada originou de
 ---
 
 ## 5. Tabela `ALERTAS`
+
+O estado de reconhecimento e armazenado nos campos opcionais `RECONHECIDO_POR` (subject do GESTOR) e `RECONHECIDO_EM` (horario Oracle). Ambos permanecem nulos enquanto nao reconhecido; o primeiro reconhecimento e preservado. Para schemas existentes, aplicar `sql/07_migracao_reconhecimento_alertas.sql`.
 
 A tabela `ALERTAS` armazena os alertas gerados para as operações monitoradas.
 

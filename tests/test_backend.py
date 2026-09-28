@@ -172,6 +172,52 @@ class TestServicoPersistencia(unittest.TestCase):
 
         self.assertEqual(linhas, [{"equipamento": "Trator", "total_operacoes": 7}])
 
+    def test_listar_alertas_retorna_chave_primaria_do_alerta(self, connect, _sleep):
+        cursor = connect.return_value.cursor.return_value
+        cursor.description = [("ID_ALERTA",), ("ID_OPERACAO",), ("NIVEL_RISCO",)]
+        cursor.fetchall.return_value = [(900, 42, "ALTO")]
+
+        alertas = ServicoPersistencia().listar_alertas("ALTO", 20)
+
+        self.assertEqual(alertas, [{"id_alerta": 900, "id_operacao": 42, "nivel_risco": "ALTO"}])
+        parametros = cursor.execute.call_args.args[1]
+        self.assertEqual(parametros, {"nivel_risco": "ALTO", "limite": 20})
+        self.assertIn("a.ID_ALERTA", cursor.execute.call_args.args[0])
+
+    def test_reconhecer_alerta_atualiza_somente_id_recebido_e_usa_systimestamp(self, connect, _sleep):
+        conexao = connect.return_value
+        cursor = conexao.cursor.return_value
+        cursor.rowcount = 1
+        cursor.description = [("ID_ALERTA",), ("RECONHECIDO_POR",), ("RECONHECIDO_EM",)]
+        cursor.fetchone.return_value = (900, "usr_gestor", datetime(2026, 9, 27, 10, 45))
+
+        alerta = ServicoPersistencia().reconhecer_alerta(900, "usr_gestor")
+
+        self.assertEqual(alerta["id_alerta"], 900)
+        self.assertEqual(alerta["reconhecido_por"], "usr_gestor")
+        sql_update, parametros = cursor.execute.call_args_list[0].args
+        self.assertIn("WHERE ID_ALERTA = :id_alerta", sql_update)
+        self.assertIn("RECONHECIDO_EM IS NULL", sql_update)
+        self.assertIn("SYSTIMESTAMP", sql_update)
+        self.assertEqual(parametros, {"usuario_id": "usr_gestor", "id_alerta": 900})
+        conexao.commit.assert_called_once()
+
+    def test_reconhecer_alerta_repetido_nao_sobrescreve_e_id_inexistente_retorna_none(self, connect, _sleep):
+        conexao = connect.return_value
+        cursor = conexao.cursor.return_value
+        cursor.rowcount = 0
+        cursor.description = [("ID_ALERTA",), ("RECONHECIDO_POR",), ("RECONHECIDO_EM",)]
+        cursor.fetchone.return_value = (900, "primeiro_gestor", datetime(2026, 9, 27, 10, 45))
+
+        alerta = ServicoPersistencia().reconhecer_alerta(900, "outro_gestor")
+
+        self.assertEqual(alerta["reconhecido_por"], "primeiro_gestor")
+        conexao.rollback.assert_called_once()
+        conexao.commit.assert_not_called()
+
+        cursor.fetchone.return_value = None
+        self.assertIsNone(ServicoPersistencia().reconhecer_alerta(901, "usr_gestor"))
+
 
 class TestCasoDeUsoPreverRisco(unittest.TestCase):
 
@@ -300,6 +346,133 @@ class TestRelatorios(_TestComApi):
         self.assertEqual(
             self.client.get("/api/v1/relatorios/risco-por-regiao", headers=_cabecalho("operador")).status_code, 403
         )
+
+
+class TestAlertasAPI(_TestComApi):
+
+    def setUp(self):
+        super().setUp()
+        self.alerta = {
+            "id_alerta": 912,
+            "id_operacao": 102,
+            "equipamento": "Trator",
+            "nivel_risco": "ALTO",
+            "score_risco": 81.5,
+            "data_alerta": datetime(2026, 9, 27, 10, 30),
+            "regiao": "Sorriso/MT",
+            "reconhecido_por": None,
+            "reconhecido_em": None,
+        }
+
+    def test_lista_alertas_retorna_id_alerta_real_e_estado(self):
+        with patch.object(api, "_verificar_oracle_alertas"), patch.object(
+            api.servico_persistencia, "listar_alertas", return_value=[self.alerta]
+        ) as listar:
+            resposta = self.client.get(
+                "/api/v1/alertas?nivel_risco=ALTO&limite=20",
+                headers=_cabecalho("gestor"),
+            )
+
+        self.assertEqual(resposta.status_code, 200)
+        self.assertEqual(resposta.json()["dados"][0]["id_alerta"], 912)
+        self.assertNotEqual(resposta.json()["dados"][0]["id_alerta"], self.alerta["id_operacao"])
+        self.assertFalse(resposta.json()["dados"][0]["reconhecido"])
+        listar.assert_called_once_with("ALTO", 20)
+
+    def test_lista_alertas_sem_jwt_retorna_401(self):
+        resposta = self.client.get("/api/v1/alertas")
+        self.assertEqual(resposta.status_code, 401)
+
+    def test_reconhecimento_sem_jwt_retorna_401(self):
+        resposta = self.client.patch("/api/v1/alertas/912/reconhecimento")
+        self.assertEqual(resposta.status_code, 401)
+
+    def test_reconhecimento_rejeita_todos_os_perfis_exceto_gestor(self):
+        for perfil in ("operador", "visitante", "analista", "admin"):
+            with self.subTest(perfil=perfil):
+                resposta = self.client.patch(
+                    "/api/v1/alertas/912/reconhecimento",
+                    headers=_cabecalho(perfil),
+                )
+                self.assertEqual(resposta.status_code, 403)
+
+    def test_lista_alertas_sem_oracle_retorna_503(self):
+        resposta = self.client.get("/api/v1/alertas", headers=_cabecalho("gestor"))
+        self.assertEqual(resposta.status_code, 503)
+
+    def test_gestor_reconhece_alerta_com_usuario_do_jwt_e_horario_persistido(self):
+        reconhecido_em = datetime(2026, 9, 27, 10, 45)
+        alerta_persistido = {
+            **self.alerta,
+            "reconhecido_por": "usr_gestor",
+            "reconhecido_em": reconhecido_em,
+        }
+        with patch.object(api, "_verificar_oracle_alertas"), patch.object(
+            api.servico_persistencia, "reconhecer_alerta", return_value=alerta_persistido
+        ) as reconhecer:
+            resposta = self.client.patch(
+                "/api/v1/alertas/912/reconhecimento",
+                json={
+                    "reconhecido_por": "usuario-forjado",
+                    "reconhecido_em": "2000-01-01T00:00:00",
+                },
+                headers=_cabecalho("gestor"),
+            )
+
+        self.assertEqual(resposta.status_code, 200)
+        corpo = resposta.json()
+        self.assertEqual(corpo["id_alerta"], 912)
+        self.assertTrue(corpo["reconhecido"])
+        self.assertEqual(corpo["reconhecido_por"], "usr_gestor")
+        self.assertEqual(corpo["reconhecido_em"], reconhecido_em.isoformat())
+        reconhecer.assert_called_once_with(912, "usr_gestor")
+
+    def test_alerta_inexistente_retorna_404(self):
+        with patch.object(api, "_verificar_oracle_alertas"), patch.object(
+            api.servico_persistencia, "reconhecer_alerta", return_value=None
+        ) as reconhecer:
+            resposta = self.client.patch(
+                "/api/v1/alertas/999999/reconhecimento",
+                headers=_cabecalho("gestor"),
+            )
+
+        self.assertEqual(resposta.status_code, 404)
+        reconhecer.assert_called_once_with(999999, "usr_gestor")
+
+    def test_reconhecimento_repetido_preserva_primeiro_usuario_e_horario(self):
+        alerta_persistido = {
+            **self.alerta,
+            "reconhecido_por": "usr_gestor",
+            "reconhecido_em": datetime(2026, 9, 27, 10, 45),
+        }
+        with patch.object(api, "_verificar_oracle_alertas"), patch.object(
+            api.servico_persistencia, "reconhecer_alerta", return_value=alerta_persistido
+        ) as reconhecer:
+            primeira = self.client.patch(
+                "/api/v1/alertas/912/reconhecimento", headers=_cabecalho("gestor")
+            )
+            segunda = self.client.patch(
+                "/api/v1/alertas/912/reconhecimento", headers=_cabecalho("gestor")
+            )
+
+        self.assertEqual(primeira.status_code, 200)
+        self.assertEqual(segunda.status_code, 200)
+        self.assertEqual(primeira.json()["reconhecido_por"], segunda.json()["reconhecido_por"])
+        self.assertEqual(primeira.json()["reconhecido_em"], segunda.json()["reconhecido_em"])
+        self.assertEqual(reconhecer.call_count, 2)
+
+    def test_body_nao_escolhe_o_alerta_a_atualizar(self):
+        with patch.object(api, "_verificar_oracle_alertas"), patch.object(
+            api.servico_persistencia, "reconhecer_alerta", return_value=self.alerta
+        ) as reconhecer:
+            resposta = self.client.patch(
+                "/api/v1/alertas/912/reconhecimento",
+                json={"id_alerta": 777, "usuario_id": "forjado"},
+                headers=_cabecalho("gestor"),
+            )
+
+        self.assertEqual(resposta.status_code, 200)
+        reconhecer.assert_called_once_with(912, "usr_gestor")
 
 
 class TestServicoRelatorios(unittest.TestCase):

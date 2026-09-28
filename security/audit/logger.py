@@ -30,6 +30,7 @@ class TipoEvento(str, Enum):
     
     # Operações
     PREVISAO_EXECUTADA = "previsao_executada"
+    ALERTA_RECONHECIDO = "alerta_reconhecido"
     DADOS_ALTERADOS = "dados_alterados"
     ACESSO_API = "acesso_api"
     

@@ -159,3 +159,6 @@ Da mesma forma, a ausência de dados históricos de região/cidade/gleba foi man
 - [x] Diagrama final em PNG presente
 - [ ] Métricas finais oficiais do modelo preenchidas
 - [ ] Link final do vídeo preenchido
+## Reconhecimento de alertas pelo gestor
+
+Testes automatizados de endpoints, RBAC e persistencia estao em `tests/test_backend.py` e `tests/test_seguranca.py`. A gravacao requer Oracle com `sql/07_migracao_reconhecimento_alertas.sql` aplicada. O fluxo visual de login Gestor, clique, atualizacao da pagina e exibicao do estado requer validacao manual no Streamlit conectado a API e ao Oracle; nao deve ser declarado como validado visualmente ate essa execucao.
