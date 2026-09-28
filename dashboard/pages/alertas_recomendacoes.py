@@ -129,13 +129,16 @@ def _gerar_pdf(df: pd.DataFrame) -> Optional[bytes]:
 
     for _, row in df.iterrows():
         pdf.set_font("Arial", "B", 10)
+        pdf.set_x(pdf.l_margin)
         pdf.multi_cell(0, 6, f"Operação {row.get('id_operacao', '')} | {row.get('equipamento', '')} | {row.get('nivel', '')} | Score: {row.get('score', '')}")
         pdf.set_font("Arial", "", 9)
+        pdf.set_x(pdf.l_margin)
         pdf.multi_cell(0, 5, f"Data: {row.get('data', 'Não informada')} | Local: {row.get('local', 'Não informado')}")
+        pdf.set_x(pdf.l_margin)
         pdf.multi_cell(0, 5, f"Recomendação: {RECOMENDACOES.get(row.get('nivel'), 'Avaliar condições')}")
         pdf.ln(2)
 
-    return bytes(pdf.output(dest="S"))
+    return bytes(pdf.output())
 
 
 st.set_page_config(page_title="Alertas Preventivos", page_icon="🚨", layout="wide")
