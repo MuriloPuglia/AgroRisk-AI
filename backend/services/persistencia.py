@@ -83,96 +83,26 @@ class ServicoPersistencia:
         finally:
             connection.close()
 
-    def listar_alertas(self, nivel_risco: str | None = None, limite: int = 20) -> list[dict]:
-        """Lista alertas persistidos com sua chave e estado de reconhecimento."""
-        connection = self._conectar()
-        cursor = None
-        try:
-            cursor = connection.cursor()
-            cursor.execute(
-                """
-                SELECT *
-                FROM (
-                    SELECT
-                        a.ID_ALERTA,
-                        a.ID_OPERACAO,
-                        a.EQUIPAMENTO,
-                        a.NIVEL_RISCO,
-                        a.SCORE_RISCO,
-                        a.DATA_ALERTA,
-                        s.REGIAO,
-                        a.RECONHECIDO_POR,
-                        a.RECONHECIDO_EM
-                    FROM ALERTAS a
-                    LEFT JOIN SENSORES_OPERACAO s ON s.ID = a.ID_OPERACAO
-                    WHERE (:nivel_risco IS NULL OR a.NIVEL_RISCO = :nivel_risco)
-                    ORDER BY a.SCORE_RISCO DESC, a.ID_ALERTA DESC
-                )
-                WHERE ROWNUM <= :limite
-                """,
-                {"nivel_risco": nivel_risco, "limite": limite},
-            )
-            colunas = [coluna[0].lower() for coluna in cursor.description]
-            return [dict(zip(colunas, linha)) for linha in cursor.fetchall()]
-        finally:
-            if cursor:
-                cursor.close()
-            connection.close()
+    def _aplicar_retencao_30_dias(self, cursor) -> None:
+        """Remove operações e alertas com mais de 30 dias."""
 
-    @staticmethod
-    def _alerta_por_id(cursor, id_alerta: int) -> dict | None:
         cursor.execute(
             """
-            SELECT
-                a.ID_ALERTA,
-                a.ID_OPERACAO,
-                a.EQUIPAMENTO,
-                a.NIVEL_RISCO,
-                a.SCORE_RISCO,
-                a.DATA_ALERTA,
-                s.REGIAO,
-                a.RECONHECIDO_POR,
-                a.RECONHECIDO_EM
-            FROM ALERTAS a
-            LEFT JOIN SENSORES_OPERACAO s ON s.ID = a.ID_OPERACAO
-            WHERE a.ID_ALERTA = :id_alerta
-            """,
-            {"id_alerta": id_alerta},
-        )
-        linha = cursor.fetchone()
-        if linha is None:
-            return None
-        colunas = [coluna[0].lower() for coluna in cursor.description]
-        return dict(zip(colunas, linha))
-
-    def reconhecer_alerta(self, id_alerta: int, usuario_id: str) -> dict | None:
-        """Grava o primeiro reconhecimento e retorna o estado persistido."""
-        connection = self._conectar()
-        cursor = None
-        try:
-            cursor = connection.cursor()
-            cursor.execute(
-                """
-                UPDATE ALERTAS
-                SET RECONHECIDO_POR = :usuario_id,
-                    RECONHECIDO_EM = SYSTIMESTAMP
-                WHERE ID_ALERTA = :id_alerta
-                  AND RECONHECIDO_EM IS NULL
-                """,
-                {"usuario_id": usuario_id, "id_alerta": id_alerta},
+            DELETE FROM ALERTAS
+            WHERE ID_OPERACAO IN (
+                SELECT ID
+                FROM SENSORES_OPERACAO
+                WHERE DATA_COLETA < SYSTIMESTAMP - INTERVAL '30' DAY
             )
-            if cursor.rowcount:
-                connection.commit()
-            else:
-                connection.rollback()
-            return self._alerta_por_id(cursor, id_alerta)
-        except Exception:
-            connection.rollback()
-            raise
-        finally:
-            if cursor:
-                cursor.close()
-            connection.close()
+            """
+        )
+
+        cursor.execute(
+            """
+            DELETE FROM SENSORES_OPERACAO
+            WHERE DATA_COLETA < SYSTIMESTAMP - INTERVAL '30' DAY
+            """
+        )
 
     def salvar_operacao(
         self,
@@ -285,6 +215,8 @@ class ServicoPersistencia:
                     "mensagem_alerta": previsao.recomendacao,
                 },
             )
+
+            self._aplicar_retencao_30_dias(cursor)
 
             connection.commit()
 

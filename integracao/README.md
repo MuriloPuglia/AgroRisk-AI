@@ -22,6 +22,12 @@ Ele consome exatamente:
 Toda fonte é normalizada para esse contrato. Detalhes em
 [`docs/contrato_dados.md`](../docs/contrato_dados.md).
 
+### Persistência e retenção
+
+Os dados persistidos em `SENSORES_OPERACAO` possuem retenção de 30 dias.
+Registros de `ALERTAS` associados a operações removidas também são
+eliminados durante a aplicação da retenção.
+
 ## Como executar
 
 ```bash
@@ -33,6 +39,14 @@ python -m unittest tests.test_integracao
 
 `--clima-real` consulta a Open-Meteo para Campinas/SP. Se a API cair, o
 coletor faz fallback para o simulador e registra um aviso — o fluxo não para.
+
+### Saúde e resiliência das APIs
+
+O cliente Open-Meteo possui `health_check()`, que verifica a conectividade
+com a API e retorna o status e a latência da chamada.
+
+As chamadas HTTP possuem timeout, retry com backoff exponencial e cache TTL
+para respostas GET.
 
 ## Como o dashboard usa (teste de ponta a ponta)
 
@@ -64,7 +78,7 @@ Estrutura alinhada ao prompt da Pessoa 3:
 | `apis/inmet.py` | Cliente opcional (desligado em `fontes.yaml`) |
 | `cache/cache_manager.py` | Cache TTL das respostas GET |
 | `config/fontes.yaml` | URLs, timeout, TTL e gleba padrão |
-| `simuladores/iot_sensores.py` | Orquestra umidade, declividade, GPS e telemetria |
+| `simuladores/iot_sensores.py` | Orquestra umidade, temperatura, solar, declividade, GPS e telemetria |
 | `simuladores/gps_localizacao.py` | GPS com ruído de ~5 m |
 | `simuladores/equipamentos.py` | Peso e tipo de pneu |
 | `validadores/clima.py` | Chuva e temperatura |

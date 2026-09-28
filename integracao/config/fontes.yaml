@@ -9,7 +9,7 @@ open_meteo:
   geocoding_url: https://geocoding-api.open-meteo.com/v1
   timeout: 15
   max_retries: 3
-  cache_ttl_minutes: 30
+  cache_ttl_minutes: 15
 
 inmet:
   habilitado: false

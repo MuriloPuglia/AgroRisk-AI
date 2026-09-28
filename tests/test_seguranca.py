@@ -59,6 +59,9 @@ class TestAutenticacao(unittest.TestCase):
         """Configuração inicial dos testes."""
         self.client = TestClient(app)
         self.auth_service = AuthService()
+
+        # Limpar estado do rate limiter entre os testes
+        rate_limiter.resetar_tentativas("testclient")
     
     def test_login_senha_errada(self):
         """Testa login com senha incorreta."""
@@ -107,7 +110,8 @@ class TestAutenticacao(unittest.TestCase):
         
         # Tentar acessar endpoint protegido
         response = self.client.post(
-            "/risco",  # Endpoint que requer autenticação
+            "/risco",
+            json=PAYLOAD_RISCO,
             headers={"Authorization": f"Bearer {token}"}
         )
         
@@ -130,6 +134,10 @@ class TestRBAC(unittest.TestCase):
     def setUp(self):
         """Configuração inicial dos testes."""
         self.client = TestClient(app)
+        self.auth_service = AuthService()
+
+        # Limpar estado do rate limiter entre os testes
+        rate_limiter.resetar_tentativas("testclient")
     
     def _obter_token(self, login: str, senha: str) -> str:
         """Obtém token JWT para um usuário."""
@@ -208,6 +216,7 @@ class TestAuditoria(unittest.TestCase):
     def setUp(self):
         """Configuração inicial dos testes."""
         self.client = TestClient(app)
+        rate_limiter.resetar_tentativas("testclient")
     
     def test_login_gera_log(self):
         """Testa que login bem-sucedido gera registro em auditoria."""
@@ -272,7 +281,6 @@ class TestRateLimit(unittest.TestCase):
     
     def test_rate_limit_brute_force(self):
         """Testa que rate limit bloqueia após muitas tentativas."""
-        # Starlette TestClient usa "testclient" como IP de origem.
         ip_teste = "testclient"
         
         # Resetar rate limiter

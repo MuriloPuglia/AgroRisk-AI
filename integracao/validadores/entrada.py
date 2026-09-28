@@ -41,4 +41,11 @@ def validar_operacao(dados: Dict[str, Any]) -> ResultadoValidacao:
     resultado = resultado.mesclar(ValidadorClima.validar(dados))
     resultado = resultado.mesclar(ValidadorSolo.validar(dados))
     resultado = resultado.mesclar(ValidadorEquipamento.validar(dados))
+
+    if dados["chuva_72h"] > 80 and dados["distancia_agua"] < 100:
+        resultado.avisos.append("alto risco esperado")
+
+    if dados["tipo_solo"] == "arenoso" and dados["umidade_solo"] > 80:
+        resultado.avisos.append("dado suspeito")
+        
     return resultado
