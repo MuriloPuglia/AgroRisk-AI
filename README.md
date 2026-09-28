@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Sprint-3-blue" alt="Sprint 3" />
+  <img src="https://img.shields.io/badge/Sprint-4-blue" alt="Sprint 4" />
   <img src="https://img.shields.io/badge/Python-3.9+-green" alt="Python" />
   <img src="https://img.shields.io/badge/FastAPI-0.109-teal" alt="FastAPI" />
   <img src="https://img.shields.io/badge/Streamlit-1.29-red" alt="Streamlit" />
@@ -38,6 +38,7 @@
 
 - [Visão Geral](#-visão-geral)
 - [Problema e Solução](#-problema-e-solução)
+- [Evolução nas Sprints](#-evolução-nas-sprints)
 - [Arquitetura da Solução](#-arquitetura-da-solução)
 - [Funcionalidades Entregues](#-funcionalidades-entregues)
 - [Tecnologias Utilizadas](#-tecnologias-utilizadas)
@@ -52,13 +53,18 @@
 
 ## 🎯 Visão Geral
 
-O **AgroRisk AI** é uma solução completa de previsão de risco operacional voltada para o agronegócio, desenvolvida em parceria com a **SOMPO Seguros** no âmbito do **Challenge FIAP (Sprint 3)**. O sistema calcula em tempo real um **score de risco contínuo de 0 a 100** para operações com maquinários agrícolas pesados (colheitadeiras, tratores e pulverizadores), prevenindo atolamentos e danos mecânicos graves.
+O **AgroRisk AI** é uma solução de previsão de risco operacional voltada para o agronegócio, desenvolvida em parceria com a **SOMPO Seguros** no **Challenge FIAP 2026**. O sistema calcula um **score de risco de 0 a 100** para operações com maquinários agrícolas pesados, apoiando a identificação de condições que podem levar a atolamentos.
 
-### 📊 Desempenho e Validação:
-- **~95.0% de acurácia** no conjunto de teste independente.
-- **~89.6% na validação cruzada (5-fold CV)** com baixo desvio (`±4.0%`), comprovando alta capacidade de generalização sem overfitting.
-- **Top 3 Variáveis Decisivas**: Distância de corpos d'água (`distancia_agua`), Umidade do solo (`umidade_solo`) e Declividade (`declividade`).
-- **Base Persistida**: 300+ operações e alertas históricos integrados no banco **Oracle Database XE**.
+As evidências do modelo registram aproximadamente **95% de acurácia** no teste e **89,6%** na validação cruzada de 5 folds (desvio de ±4,0%). Consulte [prints/evidencias.md](prints/evidencias.md) para o contexto desses resultados. O treinamento gera matriz de confusão, relatório de classificação e importância das variáveis; não há no repositório evidência reproduzível para métricas adicionais como MCC ou ROC AUC.
+
+## 🔄 Evolução nas Sprints
+
+- **Sprint 1:** entendimento do problema, personas, histórias de usuário e arquitetura inicial.
+- **Sprint 2:** estruturação dos dados e do banco Oracle, com desenvolvimento do modelo inicial.
+- **Sprint 3:** integração meteorológica e IoT, API FastAPI, dashboard Streamlit e controles de segurança.
+- **Sprint 4:** consolidação da documentação, validação e organização das rotinas de dados e integração.
+
+Na camada de dados, o repositório inclui rotinas de validação, agregação e auditoria em `data/pipeline/`. Consulte o [guia de Engenharia de Dados](docs/README_engenharia_dados.md) para os comandos e detalhes.
 
 ### 🎯 Personas Atendidas:
 | Persona | Benefício Prático |
@@ -198,10 +204,8 @@ source venv/bin/activate      # No Linux/macOS
 
 # Instale os pacotes
 pip install -r requirements.txt
-```
 
-### 3. Configurar Usuário Inicial do Dashboard
-```bash
+# Configure um usuário para acessar o dashboard
 python setup_projeto.py --usuario
 ```
 
@@ -219,15 +223,30 @@ streamlit run dashboard/app.py
 ```
 > Acesse o dashboard interativo em: **http://localhost:8501**
 
+### 5. Executar os testes
+
+```bash
+python -m pytest tests/ -v
+```
+
 ---
 
 ## 🚀 Uso da API REST
 
-Exemplo de requisição para inferência de risco via `cURL`:
+As rotas protegidas exigem um token JWT. Primeiro, autentique-se usando um usuário configurado para a API:
+
+```bash
+curl -X POST "http://localhost:8000/api/v1/auth/login" \
+  -H "Content-Type: application/json" \
+  -d '{"login": "<usuario>", "senha": "<senha>"}'
+```
+
+Use o `access_token` retornado na requisição de previsão:
 
 ```bash
 curl -X POST "http://localhost:8000/risco" \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer <access_token>" \
   -d '{
     "equipamento": "Colheitadeira",
     "peso_equipamento": 12000.0,
@@ -294,7 +313,7 @@ O acesso aos módulos do sistema é controlado por **Role-Based Access Control (
 
 Acesse todos os manuais e especificações técnicas detalhadas:
 
-* 🏗️ **Arquitetura & Engenharia**: [Arquitetura Geral](docs/arquitetura/arquitetura_geral.md) | [Fluxo de Dados](docs/arquitetura/fluxo_dados.md) | [Dicionário de Dados](docs/dicionario_dados.md) | [Modelo Relacional](docs/modelo_relacional.md)
+* 🏗️ **Arquitetura & Engenharia**: [Arquitetura Geral](docs/arquitetura/arquitetura_geral.md) | [Fluxo de Dados](docs/arquitetura/fluxo_dados.md) | [Dicionário de Dados](docs/dicionario_dados.md) | [Modelo Relacional](docs/modelo_relacional.md) | [Engenharia de Dados](docs/README_engenharia_dados.md)
 * 🔌 **API REST**: [Endpoints](docs/api/endpoints.md) | [Exemplos cURL/Python](docs/api/exemplos_uso.md) | [Coleção Postman](docs/api/postman_collection.json)
 * 📖 **Manuais**: [Manual do Operador](docs/manuais/manual_operador.md) | [Manual do Gestor](docs/manuais/manual_gestor.md) | [Manual do Administrador](docs/manuais/manual_admin.md) | [Guia Rápido](docs/manuais/guia_rapido.md)
 * 📦 **Deploy**: [Requisitos](docs/instalacao/requisitos.md) | [Instalação Local](docs/instalacao/instalacao_local.md) | [Deploy Produção (GCP)](docs/instalacao/instalacao_producao.md) | [Troubleshooting](docs/instalacao/troubleshooting.md)
