@@ -69,11 +69,13 @@ O objetivo é apoiar uma mudança de gestão reativa para uma abordagem preventi
 
 | Métrica | Resultado final |
 |---|---:|
-| Accuracy | **A confirmar no artefato final** |
-| Recall — classe ALTO | **A confirmar no artefato final** |
-| F1-score | **A confirmar no artefato final** |
-| MCC | **A confirmar no artefato final** |
-| ROC AUC | **A confirmar no artefato final** |
+| Accuracy | **95,00%** |
+| Recall — classe ALTO | **1,0000** |
+| F1-score — classe ALTO | **0,9756** |
+| MCC | **0,9254** |
+| ROC AUC macro OVR | **0,9840** |
+
+Os valores acima são os resultados finais documentados em `docs/modelo_justificativa.md`, avaliados em um conjunto de teste de 60 registros. Não há saída bruta da execução salva no repositório para reproduzir esses números de forma independente.
 
 O projeto também utiliza as variáveis `distancia_agua`, `umidade_solo` e `declividade` entre os fatores analisados pelo modelo.
 
@@ -478,15 +480,17 @@ A autenticação utiliza JWT, as senhas são protegidas com Bcrypt e o acesso ao
 
 ## 📈 Métricas Finais do Modelo
 
-**Esta seção deve conter exclusivamente os números reais do artefato final do modelo.**
+**Valores finais conforme documentados em `docs/modelo_justificativa.md`.**
+
+Os resultados foram avaliados em um conjunto de teste de 60 registros. Não há saída bruta de execução salva no repositório para reprodução independente desses números.
 
 | Métrica | Resultado |
 |---|---:|
-| Accuracy | **PREENCHER COM RESULTADO FINAL DA ANA** |
-| Recall — ALTO | **PREENCHER COM RESULTADO FINAL DA ANA** |
-| F1-score | **PREENCHER COM RESULTADO FINAL DA ANA** |
-| MCC | **PREENCHER COM RESULTADO FINAL DA ANA** |
-| ROC AUC | **PREENCHER COM RESULTADO FINAL DA ANA** |
+| Accuracy | **95,00%** |
+| Recall — ALTO | **1,0000** |
+| F1-score — ALTO | **0,9756** |
+| MCC | **0,9254** |
+| ROC AUC macro OVR | **0,9840** |
 
 ### Artefatos relacionados
 
