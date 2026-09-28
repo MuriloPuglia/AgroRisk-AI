@@ -613,7 +613,7 @@ O diagrama representa as cinco camadas efetivamente utilizadas:
 **Link do vídeo não listado no YouTube:**
 
 ```text
-PREENCHER COM O LINK FINAL DO VÍDEO
+https://youtu.be/Jl7T0kFcmB4
 ```
 
 Roteiro:
