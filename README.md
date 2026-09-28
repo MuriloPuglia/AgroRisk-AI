@@ -36,30 +36,35 @@
 
 ## 📋 Índice
 
-1. [Resumo Executivo](#-resumo-executivo)
-2. [Problema e Solução](#-problema-e-solução)
-3. [Evolução nas 4 Sprints](#-evolução-nas-4-sprints)
-4. [Arquitetura Consolidada](#-arquitetura-consolidada)
-5. [Fluxo Ponta a Ponta](#-fluxo-ponta-a-ponta)
-6. [Funcionalidades Entregues](#-funcionalidades-entregues)
-7. [Tecnologias Utilizadas](#-tecnologias-utilizadas)
-8. [Como Executar o Projeto](#-como-executar-o-projeto)
-9. [Decisões Técnicas](#-decisões-técnicas)
-10. [Métricas Finais do Modelo](#-métricas-finais-do-modelo)
-11. [Uso da API REST](#-uso-da-api-rest)
-12. [Segurança e RBAC](#-segurança-e-rbac)
-13. [Diagrama Final](#-diagrama-final)
-14. [Vídeo de Apresentação](#-vídeo-de-apresentação)
-15. [Central de Documentação](#-central-de-documentação)
-16. [Licença](#-licença)
+- [Visão Geral](#-visão-geral)
+- [Problema e Solução](#-problema-e-solução)
+- [Evolução nas Sprints](#-evolução-nas-sprints)
+- [Arquitetura da Solução](#-arquitetura-da-solução)
+- [Funcionalidades Entregues](#-funcionalidades-entregues)
+- [Tecnologias Utilizadas](#-tecnologias-utilizadas)
+- [Como Executar o Projeto](#-como-executar-o-projeto)
+- [Uso da API REST](#-uso-da-api-rest)
+- [Segurança e RBAC](#-segurança-e-rbac)
+- [Vídeo de Apresentação](#-vídeo-de-apresentação)
+- [Central de Documentação](#-central-de-documentação)
+- [Licença](#-licença)
 
 ---
 
 ## 🎯 Resumo Executivo
 
-O **AgroRisk AI** é uma solução de previsão de risco operacional voltada para o agronegócio, desenvolvida no **Challenge FIAP/Sompo 2026**.
+O **AgroRisk AI** é uma solução de previsão de risco operacional voltada para o agronegócio, desenvolvida em parceria com a **SOMPO Seguros** no **Challenge FIAP 2026**. O sistema calcula um **score de risco de 0 a 100** para operações com maquinários agrícolas pesados, apoiando a identificação de condições que podem levar a atolamentos.
 
-O sistema calcula um **score de risco de 0 a 100** para operações com maquinários agrícolas pesados, considerando variáveis físicas, ambientais e características do equipamento. A solução combina **Machine Learning, IoT, dados meteorológicos, API REST, banco Oracle e dashboard Streamlit**.
+As evidências do modelo registram aproximadamente **95% de acurácia** no teste e **89,6%** na validação cruzada de 5 folds (desvio de ±4,0%). Consulte [prints/evidencias.md](prints/evidencias.md) para o contexto desses resultados. O treinamento gera matriz de confusão, relatório de classificação e importância das variáveis; não há no repositório evidência reproduzível para métricas adicionais como MCC ou ROC AUC.
+
+## 🔄 Evolução nas Sprints
+
+- **Sprint 1:** entendimento do problema, personas, histórias de usuário e arquitetura inicial.
+- **Sprint 2:** estruturação dos dados e do banco Oracle, com desenvolvimento do modelo inicial.
+- **Sprint 3:** integração meteorológica e IoT, API FastAPI, dashboard Streamlit e controles de segurança.
+- **Sprint 4:** consolidação da documentação, validação e organização das rotinas de dados e integração.
+
+Na camada de dados, o repositório inclui rotinas de validação, agregação e auditoria em `data/pipeline/`. Consulte o [guia de Engenharia de Dados](docs/README_engenharia_dados.md) para os comandos e detalhes.
 
 O objetivo é apoiar uma mudança de gestão reativa para uma abordagem preventiva, permitindo identificar condições de maior risco antes da operação.
 
@@ -382,11 +387,8 @@ source venv/bin/activate
 
 ```bash
 pip install -r requirements.txt
-```
 
-### 5. Configurar usuário do dashboard
-
-```bash
+# Configure um usuário para acessar o dashboard
 python setup_projeto.py --usuario
 ```
 
@@ -503,23 +505,25 @@ prints/roc_auc.png
 
 O recall da classe **ALTO** deve receber destaque porque representa a capacidade do modelo de identificar operações classificadas como críticas.
 
+### 5. Executar os testes
+
+```bash
+python -m pytest tests/ -v
+```
+
 ---
 
 ## 🚀 Uso da API REST
 
-As rotas protegidas utilizam token JWT.
-
-### Login
-
-Utilize as credenciais configuradas no ambiente:
+As rotas protegidas exigem um token JWT. Primeiro, autentique-se usando um usuário configurado para a API:
 
 ```bash
 curl -X POST "http://localhost:8000/api/v1/auth/login" \
   -H "Content-Type: application/json" \
-  -d '{"login": "<usuario>", "senha": "<senha_configurada>"}'
+  -d '{"login": "<usuario>", "senha": "<senha>"}'
 ```
 
-### Previsão de risco
+Use o `access_token` retornado na requisição de previsão:
 
 ```bash
 curl -X POST "http://localhost:8000/risco" \
@@ -674,7 +678,11 @@ O roteiro foi estruturado para uma apresentação de até 5 minutos, contempland
 
 ## 🙏 Agradecimentos
 
-Projeto desenvolvido para o **Challenge Sompo Seguros 2026**, no curso da **FIAP**, com aplicação de conceitos de Machine Learning, engenharia de dados, desenvolvimento de APIs, integração de fontes, segurança da informação e desenvolvimento de interfaces.
+* 🏗️ **Arquitetura & Engenharia**: [Arquitetura Geral](docs/arquitetura/arquitetura_geral.md) | [Fluxo de Dados](docs/arquitetura/fluxo_dados.md) | [Dicionário de Dados](docs/dicionario_dados.md) | [Modelo Relacional](docs/modelo_relacional.md) | [Engenharia de Dados](docs/README_engenharia_dados.md)
+* 🔌 **API REST**: [Endpoints](docs/api/endpoints.md) | [Exemplos cURL/Python](docs/api/exemplos_uso.md) | [Coleção Postman](docs/api/postman_collection.json)
+* 📖 **Manuais**: [Manual do Operador](docs/manuais/manual_operador.md) | [Manual do Gestor](docs/manuais/manual_gestor.md) | [Manual do Administrador](docs/manuais/manual_admin.md) | [Guia Rápido](docs/manuais/guia_rapido.md)
+* 📦 **Deploy**: [Requisitos](docs/instalacao/requisitos.md) | [Instalação Local](docs/instalacao/instalacao_local.md) | [Deploy Produção (GCP)](docs/instalacao/instalacao_producao.md) | [Troubleshooting](docs/instalacao/troubleshooting.md)
+* 🎯 **Casos de Uso**: [Caso de Uso 01](docs/casos_uso/caso_uso_01.md) | [Caso de Uso 02](docs/casos_uso/caso_uso_02.md) | [Caso de Uso 03](docs/casos_uso/caso_uso_03.md)
 
 ---
 
