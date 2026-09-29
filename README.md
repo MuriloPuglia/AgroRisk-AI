@@ -151,10 +151,9 @@ O AgroRisk AI processa variáveis físicas e ambientais para produzir:
 - validação da integração;
 - consolidação da documentação;
 - diagrama de arquitetura final;
-- preparação do roteiro de apresentação;
 - consolidação do fluxo ponta a ponta.
 
----
+--- 
 
 ## 🏗️ Arquitetura Consolidada
 
@@ -615,23 +614,6 @@ O diagrama representa as cinco camadas efetivamente utilizadas:
 ```text
 https://youtu.be/Jl7T0kFcmB4
 ```
-
-Roteiro:
-
-```text
-docs/apresentacao/roteiro_video.md
-```
-
-O roteiro foi estruturado para uma apresentação de até 5 minutos, contemplando:
-
-- abertura;
-- problema;
-- arquitetura;
-- demonstração funcional;
-- modelo e métricas;
-- encerramento.
-
----
 
 ## 📚 Central de Documentação
 
