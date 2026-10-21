@@ -29,7 +29,7 @@ def obter_token() -> str:
         f"{BASE_URL}/api/v1/auth/login",
         json={
             "login": "admin",
-            "senha": "Admin123#",
+            "senha": "admin",
         },
         timeout=10,
     )
