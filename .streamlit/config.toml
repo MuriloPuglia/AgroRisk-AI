@@ -1,0 +1,45 @@
+# Tema do dashboard AgroRisk-AI (guia visual "claro, verde agro").
+# Lido automaticamente quando o Streamlit roda a partir da raiz do projeto:
+#     streamlit run dashboard/app.py
+
+[client]
+toolbarMode = "minimal"
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+base = "light"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+headingFontWeights = 600
+primaryColor = "#2E7D4F"
+backgroundColor = "#F6F8F4"
+secondaryBackgroundColor = "#EEF2EC"
+textColor = "#16261C"
+borderColor = "#D6DED6"
+showWidgetBorder = true
+showSidebarBorder = false
+baseRadius = "10px"
+buttonRadius = "8px"
+linkColor = "#2E7D4F"
+linkUnderline = false
+metricValueFontWeight = 600
+dataframeBorderColor = "#E3E8E0"
+dataframeHeaderBackgroundColor = "#F6F8F4"
+
+# Cores de risco: alto, médio e baixo. Também pintam st.error,
+# st.warning, st.success e st.badge.
+redColor = "#C62828"
+orangeColor = "#E09B1A"
+greenColor = "#2E7D4F"
+# st.info vira um aviso neutro, verde-acinzentado, em vez de azul.
+blueColor = "#4F6F5E"
+chartCategoricalColors = ["#2E7D4F", "#E09B1A", "#C62828", "#4F6F5E", "#8FB59C", "#A9744F"]
+
+[theme.sidebar]
+backgroundColor = "#1F3D2B"
+secondaryBackgroundColor = "#2A4D37"
+textColor = "#DCE7DF"
+borderColor = "#3A5E47"
+primaryColor = "#8FD1A4"
+linkColor = "#DCE7DF"
