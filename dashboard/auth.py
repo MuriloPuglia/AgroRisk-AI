@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import os
 import sys
+import time
 from typing import Any, Dict
 
 import streamlit as st
@@ -258,6 +259,12 @@ def render_usuario_sidebar(
             sucesso=True,
         )
         
-        # Executar logout
-        authenticator.logout("Sair", location="sidebar", use_container_width=True)
+        # "unrendered" encerra a sessão na hora e apaga o cookie. Os outros
+        # modos só desenham um segundo botão, que nunca chega a ser clicado
+        # porque este `if` já consumiu o clique.
+        authenticator.logout(location="unrendered")
+        # O cookie só é apagado quando o navegador executa o componente que a
+        # lib acabou de enviar. Um `st.rerun()` imediato o descarta e o F5
+        # seguinte reautentica o usuário pelo cookie, então damos um instante.
+        time.sleep(1)
         st.rerun()
