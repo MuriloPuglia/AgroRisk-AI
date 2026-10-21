@@ -382,6 +382,8 @@ python -m venv venv
 source venv/bin/activate
 ```
 
+> O ambiente virtual precisa estar ativo em **cada terminal novo**. Sem ele, comandos como `uvicorn` e `streamlit` não são reconhecidos. O prompt mostra `(venv)` quando está ativo.
+
 ### 4. Instalar dependências
 
 ```bash
@@ -391,9 +393,9 @@ pip install -r requirements.txt
 python setup_projeto.py --usuario
 ```
 
-### 6. Executar a API
+### 5. Executar a API
 
-Em um terminal:
+Em um terminal (com o ambiente virtual ativo):
 
 ```bash
 uvicorn backend.main:app --reload --port 8000
@@ -405,9 +407,9 @@ Swagger:
 http://localhost:8000/docs
 ```
 
-### 7. Executar o dashboard
+### 6. Executar o dashboard
 
-Em outro terminal:
+Em outro terminal (também com o ambiente virtual ativo):
 
 ```bash
 streamlit run dashboard/app.py
@@ -419,7 +421,7 @@ Dashboard:
 http://localhost:8501
 ```
 
-### 8. Executar o fluxo ponta a ponta
+### 7. Executar o fluxo ponta a ponta
 
 ```bash
 python scripts/executar_fluxo_completo.py
@@ -431,7 +433,7 @@ Com 20 operações e clima real:
 python scripts/executar_fluxo_completo.py --operacoes 20 --clima-real
 ```
 
-### 9. Executar os testes
+### 8. Executar os testes
 
 ```bash
 python -m pytest tests/ -v
@@ -503,12 +505,6 @@ prints/roc_auc.png
 ```
 
 O recall da classe **ALTO** deve receber destaque porque representa a capacidade do modelo de identificar operações classificadas como críticas.
-
-### 5. Executar os testes
-
-```bash
-python -m pytest tests/ -v
-```
 
 ---
 
