@@ -27,7 +27,7 @@ Permitir que o gestor de operações agrícolas e os peritos da seguradora Sompo
    * Verifica a acurácia de teste (`~95%`) e o resultado por fold da validação cruzada.
    * Confirma a importância das variáveis para calibração das apólices de seguro agrícola.
 5. **Auditoria de Sinistro**:
-   * Em caso de um sinistro registrado em 14/01/2024 às 15:30 envolvendo uma colheitadeira, o analista abre a página **"Histórico"** (`dashboard/pages/historico.py`).
+   * Em caso de um sinistro registrado em 14/01/2024 às 15:30 envolvendo uma colheitadeira, o analista abre a página **"Histórico"** (`dashboard/views/historico.py`).
    * Aplica o filtro pela data e pelo equipamento.
    * O sistema exibe o registro com status `ALTO`, comprovando que o operador havia sido notificado para suspender as atividades antes do início do trajeto.
 6. **Exportação**: O gestor exporta o relatório em formato CSV para anexar ao laudo atuarial.

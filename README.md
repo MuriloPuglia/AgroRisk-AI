@@ -272,14 +272,14 @@ O sistema também possui funcionamento offline utilizando histórico local quand
 
 ### 5. Dashboard e Relatórios
 
-O dashboard Streamlit possui navegação por páginas e autenticação.
+O dashboard Streamlit exige login e monta o menu lateral conforme o perfil (`dashboard/app.py` e `dashboard/navegacao.py`): cada usuário vê só as páginas que o seu papel permite, e sem login não há nenhuma página além da tela de entrada. As telas ficam em `dashboard/views/`, e o tema visual em `.streamlit/config.toml` e `dashboard/ui.py`.
 
 #### 📊 Tendências por Equipamento e Frota
 
 Arquivo:
 
 ```text
-dashboard/pages/relatorios_equipamento.py
+dashboard/views/equipamentos.py
 ```
 
 A página apresenta:
@@ -297,7 +297,7 @@ A página apresenta:
 Arquivo:
 
 ```text
-dashboard/pages/tendencias_regiao.py
+dashboard/views/regioes.py
 ```
 
 A página foi estruturada para trabalhar com dados geográficos disponíveis no fluxo de integração e apresentar:
@@ -315,7 +315,7 @@ Quando o histórico utilizado pelo dashboard não possui informação geográfic
 Arquivo:
 
 ```text
-dashboard/pages/alertas_recomendacoes.py
+dashboard/views/alertas.py
 ```
 
 A página apresenta alertas de maior criticidade, score, equipamento, operação e recomendação.

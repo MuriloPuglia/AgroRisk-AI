@@ -17,7 +17,7 @@ Permitir que o administrador cadastre novos funcionários na plataforma, defina 
 
 ## 🔄 Fluxo Principal (Cenário de Sucesso)
 
-1. **Acesso**: O administrador acessa a página `dashboard/pages/admin.py` com credenciais autenticadas.
+1. **Acesso**: O administrador acessa a página `dashboard/views/admin.py` com credenciais autenticadas.
 2. **Verificação de Permissão**: O sistema valida que a sessão possui o papel `admin` e libera a exibição do painel.
 3. **Cadastro de Novo Usuário**:
    * O administrador seleciona a aba **"➕ Criar Usuário"**.

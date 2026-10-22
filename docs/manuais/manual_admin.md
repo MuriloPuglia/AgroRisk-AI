@@ -16,7 +16,7 @@ Este manual orienta o **Administrador de TI / Segurança** na gestão de credenc
 
 O painel administrativo está relacionado ao módulo:
 
-`dashboard/pages/admin.py`
+`dashboard/views/admin.py`
 
 O acesso às funcionalidades administrativas depende do perfil de usuário configurado no sistema.
 
