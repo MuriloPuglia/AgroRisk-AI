@@ -4,7 +4,7 @@ usuarios:
     login: admin
     nome: Administrador do Sistema
     email: admin@agrorisk.local
-    senha_hash: $2b$12$GqTgVi8E4XsOzHwdojx96OLLKdKVYT42OoE3A/VX3vNXGXo4uM4g2
+    senha_hash: $2b$12$aRrot1E7csaLPz4rVyT3POq7Jrj0R4fHOvQPlETjwNDgsorOCVFKy
     role: admin
     ativo: true
     criado_em: '2026-09-20T14:58:18.804558+00:00'
@@ -24,7 +24,7 @@ usuarios:
     login: operador
     nome: Operador de Campo
     email: operador@agrorisk.local
-    senha_hash: $2b$12$nS/qhbdKBVx58Vc5AAFZVOS5PN5GQTjtSTYYDi303NmorZyhHR.LS
+    senha_hash: $2b$12$lD3hc.WiWl6E77RTxYjNVewSEh4o3yjWzlQw9sz8r9PBoYWBclXgO
     role: operador
     ativo: true
     criado_em: '2026-09-20T14:58:19.389839+00:00'
@@ -34,7 +34,7 @@ usuarios:
     login: analista
     nome: Analista de Risco
     email: analista@agrorisk.local
-    senha_hash: $2b$12$q.kkHY8FXZwRnEITsp0NgOkQW9Xx3BMqhEIdYtuk0VyizfRu4.La.
+    senha_hash: $2b$12$cr3aZPnxmZmvS4fEpOx1RuU8adO82jG9Nm8/Zlf8GbTI5tc3w1FBu
     role: analista
     ativo: true
     criado_em: '2026-09-20T14:58:19.755809+00:00'
@@ -51,4 +51,4 @@ usuarios:
     tentativas_login: 0
 metadados:
   versao: '1.0'
-  atualizado_em: '2026-09-20T14:58:20.071309+00:00'
+  atualizado_em: '2026-10-21T23:26:41.330855+00:00'

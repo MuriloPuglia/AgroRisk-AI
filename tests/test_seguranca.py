@@ -169,7 +169,7 @@ class TestRBAC(unittest.TestCase):
     def test_operador_tem_previsao(self):
         """Testa que Operador pode executar previsão."""
         # Fazer login como operador
-        token = self._obter_token("operador", "Operador123#")
+        token = self._obter_token("operador", "operador")
         
         # Executar previsão com payload correto (OperacaoAgricolaRequest)
         response = self.client.post(
@@ -198,7 +198,7 @@ class TestRBAC(unittest.TestCase):
     def test_admin_tem_logs(self):
         """Testa que Admin pode consultar logs de auditoria."""
         # Fazer login como admin
-        token = self._obter_token("admin", "Admin123#")
+        token = self._obter_token("admin", "admin")
         
         # Consultar logs
         response = self.client.get(
@@ -223,7 +223,7 @@ class TestAuditoria(unittest.TestCase):
         # Fazer login
         response = self.client.post(
             "/api/v1/auth/login",
-            json={"login": "admin", "senha": "Admin123#"}
+            json={"login": "admin", "senha": "admin"}
         )
         
         self.assertEqual(response.status_code, 200)
@@ -246,7 +246,7 @@ class TestAuditoria(unittest.TestCase):
         # Fazer login
         login_response = self.client.post(
             "/api/v1/auth/login",
-            json={"login": "admin", "senha": "Admin123#"}
+            json={"login": "admin", "senha": "admin"}
         )
         
         token = login_response.json()["access_token"]

@@ -64,10 +64,10 @@ async def login(dados: LoginRequest, request: Request):
     - Bloqueio temporário após exceder limite
     
     Credenciais padrão:
-    - admin / Admin123# (perfil: admin)
+    - admin / admin (perfil: admin)
     - gestor / Gestor123# (perfil: gestor)
-    - operador / Operador123# (perfil: operador)
-    - analista / Analista123# (perfil: analista)
+    - operador / operador (perfil: operador)
+    - analista / analista (perfil: analista)
     - visitante / Visitante123# (perfil: visitante)
     """
     from security.auth.user_repository import user_repository

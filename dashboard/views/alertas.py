@@ -1,3 +1,6 @@
+# -*- coding: utf-8 -*-
+"""Alertas de risco alto e as recomendações para cada operação."""
+
 from __future__ import annotations
 
 import re
@@ -14,12 +17,13 @@ if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
 from backend.config import settings
-from dashboard.auth import criar_token_api, exigir_login, render_usuario_sidebar
+from dashboard import ui
+from dashboard.auth import criar_token_api
 from security.rbac.roles import Permissao, papeis_tem_permissao
 
 try:
     from fpdf import FPDF
-except ImportError:  # PDF is optional; HTML print fallback is provided.
+except ImportError:  # O PDF é opcional; sem fpdf o botão some e o CSV continua.
     FPDF = None
 
 
@@ -34,12 +38,7 @@ RECOMENDACOES = {
 
 
 def _normalizar_nivel(valor: object) -> str:
-    texto = str(valor).strip().upper()
-    if texto in {"MEDIUM", "MÉDIO", "MEDIO"}:
-        return "MEDIO"
-    if texto in {"HIGH", "ALTO"}:
-        return "ALTO"
-    return "BAIXO"
+    return ui.normalizar_nivel(valor)
 
 
 def _extrair_sql_alertas() -> pd.DataFrame:
@@ -69,8 +68,8 @@ def _extrair_sql_alertas() -> pd.DataFrame:
                 "prob_medio": float(p_medio),
                 "prob_baixo": float(p_baixo),
                 "mensagem": mensagem.replace("''", "'"),
-                "data": "Não registrada na carga histórica",
-                "local": "Não informado",
+                "data": "Sem data na carga histórica",
+                "local": "Não informada",
             }
         )
 
@@ -170,33 +169,45 @@ def _gerar_pdf(df: pd.DataFrame) -> Optional[bytes]:
     return bytes(pdf.output())
 
 
-st.set_page_config(page_title="Alertas Preventivos", page_icon="🚨", layout="wide")
+# ─── Página ────────────────────────────────────────────────────────────────────
 
-authenticator, usuario = exigir_login()
-render_usuario_sidebar(authenticator, usuario)
+usuario = ui.usuario_atual()
 
 if not papeis_tem_permissao(usuario["papeis"], Permissao.ACESSAR_DASHBOARD):
-    st.error("Seu perfil não tem permissão para acessar os alertas.")
+    ui.cabecalho("Alertas e recomendações")
+    st.error("Seu perfil não pode ver os alertas.", icon=":material/lock:")
     st.stop()
-
-st.title("🚨 Alertas Preventivos e Recomendações")
-st.write("Consulte os alertas de maior risco e as recomendações operacionais associadas.")
 
 alertas, fonte = _carregar_alertas_api(usuario)
 api_disponivel = alertas is not None
 if not api_disponivel:
     alertas, fonte_local = _carregar_alertas()
-    fonte = f"{fonte_local} · modo local somente leitura"
-    st.info(
-        "API/Oracle indisponível. Os dados locais são exibidos somente para consulta; "
-        "o reconhecimento exige conexão com o banco."
-    )
+    fonte = f"{fonte_local} · modo local, somente leitura"
     for coluna in ("id_alerta", "reconhecido", "reconhecido_por", "reconhecido_em"):
         alertas[coluna] = None
 
+titulo, exportar_csv, exportar_pdf = st.columns([4, 1, 1], vertical_alignment="bottom")
+with titulo:
+    ui.cabecalho(
+        "Alertas e recomendações",
+        "Operações classificadas como risco alto, da mais crítica para a menos. "
+        "Reconheça cada uma depois de agir.",
+    )
+
+if not api_disponivel:
+    st.info(
+        "**API ou banco Oracle indisponível.** Você está vendo os alertas gravados localmente. "
+        "O reconhecimento volta a funcionar quando a conexão for restabelecida.",
+        icon=":material/database_off:",
+    )
+
 if alertas.empty:
-    st.warning("Nenhuma fonte de alertas disponível para esta instalação.")
-    st.caption("A página não cria alertas fictícios.")
+    ui.estado_vazio(
+        "notifications_off",
+        "Nenhum alerta encontrado",
+        "Não há alertas na API nem nas fontes locais desta instalação. "
+        "Esta página não cria alertas fictícios.",
+    )
     st.stop()
 
 alertas["nivel"] = alertas["nivel"].map(_normalizar_nivel)
@@ -204,96 +215,112 @@ alto = alertas[alertas["nivel"] == "ALTO"].copy()
 alto = alto.sort_values(["score", "id_operacao"], ascending=[False, False]).head(20)
 
 if alto.empty:
-    st.info("Não existem registros classificados como ALTO na fonte disponível.")
+    ui.estado_vazio(
+        "verified",
+        "Nenhuma operação em risco alto",
+        "A fonte disponível não tem operações classificadas como risco alto. Bom sinal.",
+    )
     st.stop()
 
-c1, c2, c3 = st.columns(3)
-with c1:
-    st.metric("Alertas ALTO", len(alto))
-with c2:
-    st.metric("Maior score", f"{alto['score'].max():.1f}")
-with c3:
-    st.metric("Score médio", f"{alto['score'].mean():.1f}")
-
-st.subheader("20 alertas ALTO — maior criticidade")
-
-exibicao = alto[["id_operacao", "equipamento", "data", "local", "score", "nivel"]].copy()
-exibicao.columns = ["Operação", "Equipamento", "Data", "Cidade/Gleba", "Score", "Nível"]
-if api_disponivel:
-    exibicao["Reconhecido"] = alto["reconhecido"].map({True: "Sim", False: "Não"})
-    exibicao["Reconhecido por"] = alto["reconhecido_por"].fillna("")
-    exibicao["Reconhecido em"] = alto["reconhecido_em"].fillna("")
-else:
-    exibicao["Reconhecimento"] = "Indisponível offline"
-st.dataframe(exibicao, use_container_width=True, hide_index=True)
-
-gestor = "gestor" in {str(papel).strip().lower() for papel in usuario["papeis"]}
-if gestor:
-    st.subheader("Reconhecimento pelo gestor")
-    if not api_disponivel:
-        st.button("Marcar alerta como visto", disabled=True, key="reconhecer_indisponivel")
-        st.caption("A ação fica indisponível sem conexão à API e ao Oracle.")
-    else:
-        for _, row in alto.iterrows():
-            id_alerta = row.get("id_alerta")
-            if pd.isna(id_alerta):
-                continue
-            id_alerta = int(id_alerta)
-            if row.get("reconhecido"):
-                st.caption(
-                    f"Alerta {id_alerta} reconhecido por {row.get('reconhecido_por')} "
-                    f"em {row.get('reconhecido_em')}."
-                )
-                continue
-            if st.button("Marcar como visto", key=f"reconhecer_{id_alerta}"):
-                token = criar_token_api(usuario, papel_requerido="gestor")
-                try:
-                    resposta = requests.patch(
-                        f"{settings.api_base_url.rstrip('/')}/api/v1/alertas/{id_alerta}/reconhecimento",
-                        headers={"Authorization": f"Bearer {token}"},
-                        timeout=5,
-                    )
-                    resposta.raise_for_status()
-                except requests.RequestException as erro:
-                    st.error(f"Não foi possível reconhecer o alerta {id_alerta}: {erro}")
-                else:
-                    st.success(f"Alerta {id_alerta} reconhecido.")
-                    st.rerun()
-
-st.subheader("Recomendações preventivas")
-for _, row in alto.iterrows():
-    with st.container(border=True):
-        col1, col2 = st.columns([1, 3])
-        with col1:
-            st.metric(f"Operação {int(row['id_operacao'])}", f"{row['score']:.1f}")
-            st.caption(str(row["equipamento"]))
-        with col2:
-            st.error(f"**ALTO:** {RECOMENDACOES['ALTO']}")
-            st.write("Avaliar a condição operacional antes de qualquer retomada.")
-
-st.subheader("Exportação")
-col_csv, col_pdf = st.columns(2)
-with col_csv:
+with exportar_csv:
     csv_bytes = alto.assign(recomendacao=alto["nivel"].map(RECOMENDACOES)).to_csv(index=False).encode("utf-8-sig")
     st.download_button(
-        "⬇️ Exportar CSV",
-        data=csv_bytes,
-        file_name="alertas_preventivos.csv",
-        mime="text/csv",
-        use_container_width=True,
+        "CSV", data=csv_bytes, file_name="alertas_preventivos.csv", mime="text/csv",
+        icon=":material/download:", width="stretch",
     )
-with col_pdf:
+with exportar_pdf:
     pdf_bytes = _gerar_pdf(alto)
     if pdf_bytes:
         st.download_button(
-            "⬇️ Exportar PDF",
-            data=pdf_bytes,
-            file_name="alertas_preventivos.pdf",
-            mime="application/pdf",
-            use_container_width=True,
+            "PDF", data=pdf_bytes, file_name="alertas_preventivos.pdf", mime="application/pdf",
+            icon=":material/picture_as_pdf:", width="stretch",
         )
-    else:
-        st.info("PDF indisponível: instale `fpdf` no ambiente do dashboard.")
+
+reconhecidos = int(alto["reconhecido"].fillna(False).astype(bool).sum()) if api_disponivel else 0
+maior = alto.iloc[0]
+c1, c2, c3 = st.columns(3)
+c1.metric(
+    "Alertas de risco alto", len(alto),
+    f"{reconhecidos} reconhecido(s)" if api_disponivel else "reconhecimento offline",
+    delta_color="off", delta_arrow="off", border=True,
+)
+c2.metric(
+    "Maior score", f"{alto['score'].max():.1f}",
+    f"operação {int(maior['id_operacao'])} · {maior['equipamento']}",
+    delta_color="off", delta_arrow="off", border=True,
+)
+c3.metric("Score médio", f"{alto['score'].mean():.1f}", "entre os alertas abertos",
+          delta_color="off", delta_arrow="off", border=True)
+
+with ui.cartao("lista-alertas"):
+    st.subheader(f"{len(alto)} alertas, do mais crítico para o menos")
+    exibicao = pd.DataFrame({
+        "Operação": alto["id_operacao"].astype(int),
+        "Equipamento": alto["equipamento"],
+        "Data": alto["data"].fillna("Sem data"),
+        "Cidade ou gleba": alto["local"].fillna("Não informada"),
+        "Score": alto["score"],
+        "Nível": alto["nivel"].map(ui.NOMES_RISCO),
+    })
+    if api_disponivel:
+        exibicao["Reconhecido"] = alto["reconhecido"].map({True: "Sim", False: "Não"}).fillna("Não")
+        exibicao["Por"] = alto["reconhecido_por"].fillna("")
+        exibicao["Em"] = alto["reconhecido_em"].fillna("")
+    st.dataframe(
+        exibicao,
+        hide_index=True,
+        width="stretch",
+        column_config={"Score": st.column_config.NumberColumn(format="%.1f")},
+    )
+
+gestor = "gestor" in {str(papel).strip().lower() for papel in usuario["papeis"]}
+if gestor:
+    with ui.cartao("reconhecimento"):
+        st.subheader("Reconhecer alertas")
+        if not api_disponivel:
+            st.caption("Indisponível sem conexão com a API e o banco Oracle.")
+        else:
+            pendentes = 0
+            for _, row in alto.iterrows():
+                id_alerta = row.get("id_alerta")
+                if pd.isna(id_alerta):
+                    continue
+                id_alerta = int(id_alerta)
+                if row.get("reconhecido"):
+                    continue
+                pendentes += 1
+                texto, acao = st.columns([4, 1], vertical_alignment="center")
+                texto.markdown(
+                    f"**Operação {int(row['id_operacao'])}** · {row['equipamento']} · score {row['score']:.1f}"
+                )
+                if acao.button("Reconhecer", key=f"reconhecer_{id_alerta}", icon=":material/check:", width="stretch"):
+                    token = criar_token_api(usuario, papel_requerido="gestor")
+                    try:
+                        resposta = requests.patch(
+                            f"{settings.api_base_url.rstrip('/')}/api/v1/alertas/{id_alerta}/reconhecimento",
+                            headers={"Authorization": f"Bearer {token}"},
+                            timeout=5,
+                        )
+                        resposta.raise_for_status()
+                    except requests.RequestException as erro:
+                        st.error(f"Não consegui reconhecer o alerta {id_alerta}: {erro}", icon=":material/error:")
+                    else:
+                        st.toast(f"Alerta {id_alerta} reconhecido.", icon=":material/check_circle:")
+                        st.rerun()
+            if not pendentes:
+                st.success("Todos os alertas abertos já foram reconhecidos.", icon=":material/task_alt:")
+
+st.subheader("Recomendações para os 3 mais críticos")
+for coluna, (_, row) in zip(st.columns(3), alto.head(3).iterrows()):
+    with coluna, ui.cartao(f"recomendacao-{int(row['id_operacao'])}"):
+        cabeca, score = st.columns([3, 1], vertical_alignment="center")
+        cabeca.caption(f"Operação {int(row['id_operacao'])} · {row['equipamento']}")
+        score.markdown(f":red[**{row['score']:.1f}**]")
+        st.markdown(f"**{RECOMENDACOES['ALTO']}**")
+        mensagem = row.get("mensagem")
+        st.caption(
+            str(mensagem) if isinstance(mensagem, str) and mensagem.strip() and mensagem != RECOMENDACOES["ALTO"]
+            else "Avalie a condição do terreno antes de qualquer retomada."
+        )
 
 st.caption(f"Fonte: {fonte}")
-st.caption("AgroRisk AI · Challenge FIAP/Sompo · Sprint 4 · 2026")

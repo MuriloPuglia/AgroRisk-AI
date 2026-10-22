@@ -65,10 +65,10 @@ A autenticação é realizada através do endpoint `POST /api/v1/auth/login`.
 
 | Login | Senha | Perfil |
 |-------|-------|--------|
-| admin | Admin123# | Admin |
+| admin | admin | Admin |
 | gestor | Gestor123# | Gestor |
-| operador | Operador123# | Operador |
-| analista | Analista123# | Analista |
+| operador | operador | Operador |
+| analista | analista | Analista |
 | visitante | Visitante123# | Visitante |
 
 ### 3.2 Tokens JWT
