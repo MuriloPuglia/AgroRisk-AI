@@ -24,43 +24,18 @@ if ROOT not in sys.path:
 
 from dashboard import ui
 from dashboard.auth import autenticar, render_usuario_sidebar, tela_login
-from security.rbac.roles import Permissao, papeis_tem_permissao
-
-VIEWS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "views")
-
-# Cada grupo do menu: (título, páginas). Cada página: (arquivo, título,
-# ícone Material, permissão exigida).
-MENU = [
-    ("Operação", [
-        ("previsao.py", "Previsão de risco", "insights", Permissao.EXECUTAR_PREVISAO),
-        ("alertas.py", "Alertas", "notifications_active", Permissao.ACESSAR_DASHBOARD),
-        ("historico.py", "Histórico", "history", Permissao.ACESSAR_DASHBOARD),
-    ]),
-    ("Análise", [
-        ("visao_geral.py", "Visão geral", "dashboard", Permissao.ACESSAR_DASHBOARD),
-        ("metricas_modelo.py", "Desempenho do modelo", "model_training", Permissao.ACESSAR_DASHBOARD),
-        ("equipamentos.py", "Equipamentos", "agriculture", Permissao.ACESSAR_DASHBOARD),
-        ("regioes.py", "Regiões", "map", Permissao.ACESSAR_DASHBOARD),
-    ]),
-    ("Sistema", [
-        ("configuracoes.py", "Configurações", "tune", Permissao.PAINEL_ADMIN),
-        ("admin.py", "Administração", "admin_panel_settings", Permissao.PAINEL_ADMIN),
-    ]),
-]
+from dashboard.navegacao import VIEWS, menu_do_perfil, url_paths
 
 
 def paginas_do_perfil(papeis: list[str]) -> dict[str, list]:
-    """Menu filtrado pelo RBAC: grupos vazios somem."""
-    menu = {}
-    for grupo, paginas in MENU:
-        visiveis = [
+    """Menu filtrado pelo RBAC, como objetos st.Page."""
+    return {
+        grupo: [
             st.Page(os.path.join(VIEWS, arquivo), title=titulo, icon=f":material/{icone}:")
-            for arquivo, titulo, icone, permissao in paginas
-            if papeis_tem_permissao(papeis, permissao)
+            for arquivo, titulo, icone in paginas
         ]
-        if visiveis:
-            menu[grupo] = visiveis
-    return menu
+        for grupo, paginas in menu_do_perfil(papeis).items()
+    }
 
 
 st.set_page_config(
@@ -81,11 +56,7 @@ if usuario is None:
         tela_login(authenticator)
 
     entradas = [st.Page(entrar, title="Entrar", icon=":material/login:", url_path="entrar", default=True)]
-    entradas += [
-        st.Page(entrar, title="Entrar", url_path=os.path.splitext(arquivo)[0])
-        for _, paginas in MENU
-        for arquivo, *_ in paginas
-    ]
+    entradas += [st.Page(entrar, title="Entrar", url_path=caminho) for caminho in url_paths()]
     st.navigation(entradas, position="hidden").run()
     st.stop()
 
