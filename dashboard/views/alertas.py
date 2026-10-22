@@ -14,7 +14,8 @@ if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
 from backend.config import settings
-from dashboard.auth import criar_token_api, exigir_login, render_usuario_sidebar
+from dashboard import ui
+from dashboard.auth import criar_token_api
 from security.rbac.roles import Permissao, papeis_tem_permissao
 
 try:
@@ -170,10 +171,7 @@ def _gerar_pdf(df: pd.DataFrame) -> Optional[bytes]:
     return bytes(pdf.output())
 
 
-st.set_page_config(page_title="Alertas Preventivos", page_icon="🚨", layout="wide")
-
-authenticator, usuario = exigir_login()
-render_usuario_sidebar(authenticator, usuario)
+usuario = ui.usuario_atual()
 
 if not papeis_tem_permissao(usuario["papeis"], Permissao.ACESSAR_DASHBOARD):
     st.error("Seu perfil não tem permissão para acessar os alertas.")

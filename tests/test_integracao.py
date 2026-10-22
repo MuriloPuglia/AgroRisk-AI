@@ -206,7 +206,7 @@ class TestEstruturaPrompt(unittest.TestCase):
         self.assertEqual(unido["temperatura"], 22.0)
 
 
-# Faixas dos sliders em dashboard/app.py — se o simulador estourar, o Streamlit quebra.
+# Faixas dos sliders em dashboard/views/previsao.py — se o simulador estourar, o Streamlit quebra.
 _SLIDERS_DASHBOARD = {
     "chuva_72h": (0, 100),
     "umidade_solo": (0, 100),

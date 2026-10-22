@@ -39,13 +39,6 @@ NOMES_PAPEL = {
     "visitante": "Visitante",
 }
 
-LOGO_SVG = (
-    '<svg width="44" height="44" viewBox="0 0 36 36" aria-hidden="true">'
-    '<rect width="36" height="36" rx="9" fill="#2E7D4F"></rect>'
-    '<path d="M18 27c0-7 3-12 10-13-1 7-4 12-10 13Zm0 0c0-7-3-12-10-13 1 7 4 12 10 13Z" fill="#fff"></path>'
-    '<path d="M18 27V16" stroke="#fff" stroke-width="2" stroke-linecap="round"></path></svg>'
-)
-
 _CSS = f"""
 <style>
 /* Menu lateral sempre aberto. */
@@ -75,9 +68,10 @@ h3 {{ font-size: 17px !important; }}
     letter-spacing: .04em; text-transform: uppercase; color: {TEXTO_APOIO} !important;
 }}
 
-/* Cartões (st.container(border=True)) em branco sobre o fundo. */
-[data-testid="stVerticalBlockBorderWrapper"],
-[data-testid="stForm"] {{ background: #FFFFFF; }}
+/* Cartões (ui.cartao e formulários) em branco sobre o fundo. */
+div[class*="st-key-cartao-"],
+[data-testid="stForm"],
+[data-testid="stExpander"] details {{ background: #FFFFFF; }}
 
 .ar-descricao {{ color: {TEXTO_APOIO}; font-size: 15px; margin: -0.6rem 0 1.25rem; }}
 .ar-rotulo {{
@@ -106,11 +100,24 @@ h3 {{ font-size: 17px !important; }}
 
 _CSS_LOGIN = f"""
 <style>
-.stApp {{
-    background: #EEF3EC radial-gradient(circle at 20% 15%, #DCE9DD 0, transparent 38%),
-                radial-gradient(circle at 85% 90%, #E2EDE2 0, transparent 40%);
+[data-testid="stAppViewContainer"] {{
+    background-color: #EEF3EC;
+    background-image: radial-gradient(circle at 20% 15%, #DCE9DD 0, transparent 38%),
+                      radial-gradient(circle at 85% 90%, #E2EDE2 0, transparent 40%);
 }}
-.block-container {{ padding-top: 7vh; }}
+[data-testid="stHeader"] {{ background: transparent; }}
+.block-container {{ padding-top: 8vh; }}
+.st-key-cartao-login [class*="st-key-FormSubmitter"],
+.st-key-cartao-login [class*="st-key-FormSubmitter"] > div,
+[data-testid="stFormSubmitButton"] {{ width: 100% !important; }}
+[data-testid="stBaseButton-secondaryFormSubmit"] {{
+    width: 100%; min-height: 44px; margin-top: .25rem;
+    background: {VERDE}; border-color: {VERDE}; color: #FFFFFF; font-weight: 600;
+}}
+[data-testid="stBaseButton-secondaryFormSubmit"]:hover {{
+    background: #1E5E38; border-color: #1E5E38; color: #FFFFFF;
+}}
+.st-key-cartao-login {{ box-shadow: 0 10px 30px rgba(31,61,43,.08); padding: 1.25rem 1.5rem; }}
 .ar-marca {{ display: flex; flex-direction: column; align-items: center; gap: 10px;
     text-align: center; margin-bottom: 1.25rem; }}
 .ar-marca-nome {{ font-size: 22px; font-weight: 600; color: {TEXTO}; }}
@@ -135,6 +142,14 @@ def cabecalho(titulo: str, descricao: str | None = None) -> None:
     st.title(titulo)
     if descricao:
         st.html(f'<p class="ar-descricao">{html.escape(descricao)}</p>')
+
+
+def cartao(nome: str):
+    """
+    Container com borda e fundo branco. `nome` precisa ser único na página:
+    vira a classe `st-key-cartao-<nome>`, que é como o CSS acha o cartão.
+    """
+    return st.container(border=True, key=f"cartao-{nome}")
 
 
 def rotulo(texto: str) -> None:

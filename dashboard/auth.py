@@ -44,14 +44,18 @@ MAX_TENTATIVAS = 5
 
 def _obter_ip_cliente() -> str:
     """
-    Obtém o IP do cliente no contexto do Streamlit.
-    
-    Returns:
-        IP do cliente ou 'unknown' se não disponível.
+    IP de quem acessa o dashboard, para o limite de tentativas por IP.
+
+    Atrás de um proxy, o Streamlit vê o IP do proxy; nesse caso todos os
+    acessos dividem o mesmo limite.
     """
-    # Streamlit não expõe o IP diretamente, então usamos placeholder
-    # Em produção, isso viria do proxy/load balancer
-    return st.session_state.get("client_ip", "unknown")
+    try:
+        ip = st.context.ip_address
+    except Exception:
+        ip = None
+    if not isinstance(ip, str) or not ip:
+        return st.session_state.get("client_ip", "unknown")
+    return ip
 
 
 def carregar_config(caminho: str | None = None) -> Dict[str, Any]:
@@ -98,107 +102,152 @@ def criar_authenticator(caminho: str | None = None) -> stauth.Authenticate:
     )
 
 
-def exigir_login() -> tuple[stauth.Authenticate, Dict[str, Any]]:
-    """
-    Bloqueia o script até o usuário autenticar.
-
-    Renderiza o formulário de login e interrompe a execução (`st.stop()`)
-    enquanto a autenticação não for bem-sucedida. Só retorna para quem
-    passou pelo login.
-
-    Implementa rate limiting e auditoria de eventos de login.
-
-    Returns:
-        Tupla com o authenticator (necessário para o botão de logout) e
-        os dados do usuário logado.
-    """
-    ip_cliente = _obter_ip_cliente()
-    
-    # Verificar rate limiting ANTES de tentar autenticar
-    if rate_limiter.esta_bloqueado(ip_cliente):
-        tempo_restante = rate_limiter.tempo_bloqueio_restante(ip_cliente)
-        
-        audit_logger.registrar_evento(
-            tipo_evento=TipoEvento.RATE_LIMIT_EXCEDIDO,
-            usuario_id=None,
-            ip_origem=ip_cliente,
-            recurso_acessado="dashboard/login",
-            sucesso=False,
-            detalhes={
-                "motivo": "IP bloqueado por muitas tentativas",
-                "minutos_restantes": tempo_restante,
-            }
-        )
-        
-        st.error(
-            f"⚠️ Muitas tentativas de login. "
-            f"Tente novamente em {tempo_restante} minutos."
-        )
-        st.stop()
-
-    try:
-        authenticator = criar_authenticator()
-    except (FileNotFoundError, ValueError) as erro:
-        st.error(f"Configuração de acesso inválida.\n\n{erro}")
-        st.stop()
-
-    authenticator.login(
-        location="main",
-        max_login_attempts=MAX_TENTATIVAS,
-        clear_on_submit=True,
-        fields={
-            "Form name": "AgroRisk-AI · Acesso",
-            "Username": "Usuário",
-            "Password": "Senha",
-            "Login": "Entrar",
-        },
-    )
-
-    status = st.session_state.get("authentication_status")
-
-    if status is False:
-        # Registrar falha de autenticação
-        username = st.session_state.get("username", "unknown")
-        
-        audit_logger.registrar_evento(
-            tipo_evento=TipoEvento.FALHA_AUTENTICACAO,
-            usuario_id=username,
-            ip_origem=ip_cliente,
-            recurso_acessado="dashboard/login",
-            sucesso=False,
-            detalhes={"motivo": "Credenciais inválidas"}
-        )
-        
-        # Registrar tentativa no rate limiter
-        rate_limiter.registrar_tentativa(ip_cliente)
-        
-        st.error("Usuário ou senha incorretos.")
-        st.stop()
-
-    if status is None:
-        st.info("Informe suas credenciais para acessar o dashboard.")
-        st.stop()
-    
-    # Login bem-sucedido
-    username = st.session_state.get("username", "unknown")
-    
-    audit_logger.registrar_evento(
-        tipo_evento=TipoEvento.LOGIN,
-        usuario_id=username,
-        ip_origem=ip_cliente,
-        recurso_acessado="dashboard/login",
-        sucesso=True,
-    )
-    
-    # Resetar rate limiter após sucesso
-    rate_limiter.resetar_tentativas(ip_cliente)
-
-    return authenticator, {
+def _usuario_da_sessao() -> Dict[str, Any]:
+    return {
         "username": st.session_state.get("username"),
         "nome": st.session_state.get("name"),
         "email": st.session_state.get("email"),
         "papeis": st.session_state.get("roles") or [],
     }
+
+
+def autenticar() -> tuple[stauth.Authenticate | None, Dict[str, Any] | None]:
+    """
+    Diz quem está logado nesta sessão, sem desenhar nada.
+
+    Returns:
+        O authenticator (para o botão Sair e para a tela de login) e o
+        usuário logado, ou None quando ninguém entrou ainda. O
+        authenticator vem None quando o `config_auth.yaml` está inválido;
+        a tela de login explica o problema.
+    """
+    try:
+        authenticator = criar_authenticator()
+    except (FileNotFoundError, ValueError):
+        return None, None
+
+    if st.session_state.get("authentication_status"):
+        return authenticator, _usuario_da_sessao()
+    return authenticator, None
+
+
+def tela_login(authenticator: stauth.Authenticate | None) -> None:
+    """
+    Card de login centralizado. Também restaura a sessão pelo cookie:
+    quem já entrou antes não vê o formulário, só um instante da marca.
+    """
+    from dashboard import ui
+
+    ui.aplicar_estilo_login()
+    _, meio, _ = st.columns([1, 0.9, 1])
+    with meio:
+        with st.container(horizontal_alignment="center"):
+            st.image(ui.LOGO_ICONE, width=52)
+        st.html(
+            """
+            <div class="ar-marca">
+              <div class="ar-marca-nome">AgroRisk-AI</div>
+              <div class="ar-marca-sub">Previsão de risco de atolamento em operações agrícolas</div>
+            </div>
+            """
+        )
+        card = ui.cartao("login")
+        st.html(
+            '<div class="ar-rodape-login">FIAP · Challenge Sompo Seguros · '
+            "Ambiente de demonstração</div>"
+        )
+
+    with card:
+        if authenticator is None:
+            try:
+                criar_authenticator()
+            except (FileNotFoundError, ValueError) as erro:
+                st.error(
+                    f"**O acesso ao dashboard ainda não foi configurado.**\n\n{erro}",
+                    icon=":material/settings:",
+                )
+            st.stop()
+
+        ip_cliente = _obter_ip_cliente()
+        if rate_limiter.esta_bloqueado(ip_cliente):
+            minutos = max(1, rate_limiter.tempo_bloqueio_restante(ip_cliente))
+            audit_logger.registrar_evento(
+                tipo_evento=TipoEvento.RATE_LIMIT_EXCEDIDO,
+                usuario_id=None,
+                ip_origem=ip_cliente,
+                recurso_acessado="dashboard/login",
+                sucesso=False,
+                detalhes={
+                    "motivo": "IP bloqueado por muitas tentativas",
+                    "minutos_restantes": minutos,
+                },
+            )
+            st.subheader("Entrar")
+            st.error(
+                f"**Acesso bloqueado por {minutos} minuto(s).**\n\n"
+                f"Foram {rate_limiter.max_tentativas} tentativas seguidas com senha errada. "
+                "Se esqueceu a senha, fale com o administrador.",
+                icon=":material/lock_clock:",
+            )
+            st.stop()
+
+        try:
+            authenticator.login(
+                location="main",
+                max_login_attempts=MAX_TENTATIVAS,
+                clear_on_submit=True,
+                fields={
+                    "Form name": "Entrar",
+                    "Username": "Usuário",
+                    "Password": "Senha",
+                    "Login": "Entrar",
+                },
+            )
+        except stauth.LoginError:
+            st.error(
+                "**Esta conta foi bloqueada por excesso de tentativas.**\n\n"
+                "Peça ao administrador para zerar o contador de falhas do usuário "
+                "no `dashboard/config_auth.yaml`.",
+                icon=":material/lock:",
+            )
+            st.stop()
+
+        status = st.session_state.get("authentication_status")
+
+        if status is False:
+            username = st.session_state.get("username") or "desconhecido"
+            audit_logger.registrar_evento(
+                tipo_evento=TipoEvento.FALHA_AUTENTICACAO,
+                usuario_id=username,
+                ip_origem=ip_cliente,
+                recurso_acessado="dashboard/login",
+                sucesso=False,
+                detalhes={"motivo": "Credenciais inválidas"},
+            )
+            rate_limiter.registrar_tentativa(ip_cliente)
+            restantes = rate_limiter.tentativas_restantes(ip_cliente)
+            aviso = (
+                f"Você ainda tem {restantes} tentativa(s) antes do bloqueio de "
+                f"{rate_limiter.janela_minutos} minutos."
+                if restantes
+                else "A próxima tentativa só será liberada depois do bloqueio."
+            )
+            st.error(f"**Usuário ou senha incorretos.**\n\n{aviso}", icon=":material/error:")
+            return
+
+        if status:
+            # Login pelo formulário ou sessão restaurada pelo cookie.
+            if not st.session_state.get("_login_auditado"):
+                audit_logger.registrar_evento(
+                    tipo_evento=TipoEvento.LOGIN,
+                    usuario_id=st.session_state.get("username"),
+                    ip_origem=ip_cliente,
+                    recurso_acessado="dashboard/login",
+                    sucesso=True,
+                )
+                st.session_state["_login_auditado"] = True
+            rate_limiter.resetar_tentativas(ip_cliente)
+            st.rerun()
 
 
 def criar_token_api(usuario: Dict[str, Any], papel_requerido: str | None = None) -> str | None:
@@ -240,14 +289,13 @@ def render_usuario_sidebar(
     authenticator: stauth.Authenticate,
     usuario: Dict[str, Any],
 ) -> None:
-    """Mostra o usuário logado e o botão de sair na barra lateral."""
-    papeis = ", ".join(usuario["papeis"]) if usuario["papeis"] else "sem papel"
+    """Rodapé do menu: avatar, nome, perfil e o botão Sair."""
+    from dashboard import ui
 
-    st.sidebar.markdown(f"**{usuario['nome']}**")
-    st.sidebar.caption(f"{usuario['username']} · {papeis}")
-    
-    # Botão de logout
-    if st.sidebar.button("Sair", use_container_width=True):
+    with st.sidebar:
+        ui.bloco_usuario(usuario.get("nome") or usuario.get("username"), usuario.get("papeis") or [])
+
+    if st.sidebar.button("Sair", icon=":material/logout:", width="stretch"):
         # Registrar logout em auditoria
         ip_cliente = _obter_ip_cliente()
         
@@ -263,6 +311,8 @@ def render_usuario_sidebar(
         # modos só desenham um segundo botão, que nunca chega a ser clicado
         # porque este `if` já consumiu o clique.
         authenticator.logout(location="unrendered")
+        for chave in ("usuario", "_login_auditado"):
+            st.session_state.pop(chave, None)
         # O cookie só é apagado quando o navegador executa o componente que a
         # lib acabou de enviar. Um `st.rerun()` imediato o descarta e o F5
         # seguinte reautentica o usuário pelo cookie, então damos um instante.

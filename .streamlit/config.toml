@@ -14,7 +14,7 @@ font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;70
 headingFontWeights = 600
 primaryColor = "#2E7D4F"
 backgroundColor = "#F6F8F4"
-secondaryBackgroundColor = "#EEF2EC"
+secondaryBackgroundColor = "#FFFFFF"
 textColor = "#16261C"
 borderColor = "#D6DED6"
 showWidgetBorder = true
