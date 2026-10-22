@@ -247,6 +247,12 @@ def tela_login(authenticator: stauth.Authenticate | None) -> None:
                 )
                 st.session_state["_login_auditado"] = True
             rate_limiter.resetar_tentativas(ip_cliente)
+            # No login pelo formulário a lib acabou de mandar o componente que
+            # grava o cookie; um rerun imediato o descarta e o F5 seguinte pede
+            # login de novo. Quem voltou pelo cookie não precisa esperar.
+            nome_cookie = authenticator.cookie_controller.cookie_model.cookie_name
+            if nome_cookie not in st.context.cookies:
+                time.sleep(1)
             st.rerun()
 
 

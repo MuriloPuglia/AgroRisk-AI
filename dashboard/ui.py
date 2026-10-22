@@ -42,8 +42,7 @@ NOMES_PAPEL = {
 _CSS = f"""
 <style>
 /* Menu lateral sempre aberto. */
-[data-testid="stSidebarCollapseButton"],
-[data-testid="stSidebarHeader"] button {{ display: none !important; }}
+[data-testid="stSidebarCollapseButton"] {{ display: none !important; }}
 
 /* Rodapé do menu (usuário e Sair) encostado embaixo. */
 [data-testid="stSidebarContent"] {{ display: flex; flex-direction: column; }}
@@ -56,7 +55,11 @@ _CSS = f"""
 }}
 
 /* Área de conteúdo. */
-.block-container {{ padding-top: 2.25rem; max-width: 1320px; }}
+/* Conteúdo em 100% da largura, com margens enxutas (pensado para monitor). */
+.block-container {{
+    max-width: 100% !important;
+    padding: 1.75rem 2rem 2rem !important;
+}}
 h1 {{ font-size: 28px !important; line-height: 1.2 !important; }}
 h2 {{ font-size: 20px !important; }}
 h3 {{ font-size: 17px !important; }}
@@ -106,7 +109,7 @@ _CSS_LOGIN = f"""
                       radial-gradient(circle at 85% 90%, #E2EDE2 0, transparent 40%);
 }}
 [data-testid="stHeader"] {{ background: transparent; }}
-.block-container {{ padding-top: 8vh; }}
+.block-container {{ padding-top: 8vh !important; }}
 .st-key-cartao-login [class*="st-key-FormSubmitter"],
 .st-key-cartao-login [class*="st-key-FormSubmitter"] > div,
 [data-testid="stFormSubmitButton"] {{ width: 100% !important; }}
@@ -220,6 +223,11 @@ def usuario_atual() -> dict:
 def configurar_matplotlib() -> None:
     """Estilo claro dos gráficos matplotlib, alinhado ao tema."""
     import matplotlib
+    from matplotlib import font_manager
+
+    # Só fontes instaladas: uma ausente gera um aviso "findfont" a cada gráfico.
+    instaladas = {f.name for f in font_manager.fontManager.ttflist}
+    fontes = [f for f in ("Inter", "Segoe UI", "DejaVu Sans") if f in instaladas] or ["sans-serif"]
 
     matplotlib.rcParams.update({
         "figure.facecolor": "#FFFFFF",
@@ -236,7 +244,7 @@ def configurar_matplotlib() -> None:
         "ytick.color": TEXTO_APOIO,
         "text.color": TEXTO,
         "legend.frameon": False,
-        "font.family": ["Inter", "Segoe UI", "DejaVu Sans", "sans-serif"],
+        "font.family": fontes,
         "font.size": 10,
     })
 

@@ -74,14 +74,19 @@ ui.aplicar_estilo()
 authenticator, usuario = autenticar()
 
 if usuario is None:
-    # Sem login não existe menu: a única página é a de entrada.
+    # Sem login não existe menu: toda página leva à tela de entrada. Os
+    # endereços das páginas também apontam para ela, para que um link direto
+    # (ex.: /alertas) peça login e, depois dele, abra a página pedida.
     def entrar():
         tela_login(authenticator)
 
-    st.navigation(
-        [st.Page(entrar, title="Entrar", icon=":material/login:", url_path="entrar")],
-        position="hidden",
-    ).run()
+    entradas = [st.Page(entrar, title="Entrar", icon=":material/login:", url_path="entrar", default=True)]
+    entradas += [
+        st.Page(entrar, title="Entrar", url_path=os.path.splitext(arquivo)[0])
+        for _, paginas in MENU
+        for arquivo, *_ in paginas
+    ]
+    st.navigation(entradas, position="hidden").run()
     st.stop()
 
 st.session_state["usuario"] = usuario
