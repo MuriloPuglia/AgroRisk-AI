@@ -41,7 +41,8 @@ nomes_labels = [ui.NOMES_RISCO.get(l, l) for l in labels]
 
 m1, m2, m3, m4 = st.columns(4)
 m1.metric("Acurácia no teste", f"{acuracia * 100:.1f}%", border=True)
-m2.metric("Média da validação cruzada", f"{scores_cv.mean() * 100:.1f}%", border=True)
+m2.metric("Validação cruzada", f"{scores_cv.mean() * 100:.1f}%", "média de 5 folds",
+          delta_color="off", delta_arrow="off", border=True)
 m3.metric("Desvio entre folds", f"± {scores_cv.std() * 100:.1f}%", border=True)
 m4.metric("Operações de treino", avaliacao["n_treino"], border=True)
 

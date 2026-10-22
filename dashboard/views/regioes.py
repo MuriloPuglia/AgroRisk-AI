@@ -1,34 +1,25 @@
 # -*- coding: utf-8 -*-
 """
-Página 2 — Risco por Região e Gleba
-AgroRisk-AI | Sprint 4
+Risco por região e gleba.
 
 A página usa dados geográficos somente quando eles estão presentes na fonte.
 Não atribui cidade/gleba artificialmente aos registros históricos.
 """
 
 from pathlib import Path
+
 import pandas as pd
 import plotly.express as px
 import streamlit as st
 
+from dashboard import ui
 
 ROOT = Path(__file__).resolve().parents[2]
 AGREGADOS_DIR = ROOT / "data" / "agregados"
 
-CORES_RISCO = {
-    "BAIXO": "#27ae60",
-    "MEDIO": "#f39c12",
-    "MÉDIO": "#f39c12",
-    "ALTO": "#e74c3c",
-    "CRITICO": "#e74c3c",
-    "CRÍTICO": "#e74c3c",
-}
-
 RECOMENDACOES = {
     "ALTO": "Suspender operação e realizar inspeção das condições da gleba.",
     "MEDIO": "Proceder com cautela e considerar ajuste de rota/condições operacionais.",
-    "MÉDIO": "Proceder com cautela e considerar ajuste de rota/condições operacionais.",
     "BAIXO": "Operação normal, mantendo o monitoramento dos sensores.",
 }
 
@@ -69,31 +60,20 @@ def _normalizar_colunas(df: pd.DataFrame) -> pd.DataFrame:
 
 
 @st.cache_data
-
 def carregar_fontes() -> tuple[pd.DataFrame, bool, str]:
     """Localiza a primeira fonte de dados com dimensão geográfica real."""
     if not AGREGADOS_DIR.exists():
-        return pd.DataFrame(), False, "Pasta data/agregados não encontrada."
+        return pd.DataFrame(), False, "pasta data/agregados não encontrada"
 
-    arquivos = sorted(AGREGADOS_DIR.glob("*.csv"))
-    for arquivo in arquivos:
+    for arquivo in sorted(AGREGADOS_DIR.glob("*.csv")):
         try:
             df = _normalizar_colunas(pd.read_csv(arquivo))
         except Exception:
             continue
-
-        colunas_geo = {"regiao", "cidade_gleba", "cidade"}
-        if colunas_geo.intersection(df.columns):
+        if {"regiao", "cidade_gleba", "cidade"}.intersection(df.columns):
             return df, True, arquivo.name
 
-    return pd.DataFrame(), False, "Nenhum CSV de agregados contém região, cidade ou gleba."
-
-
-def _score_numerico(df: pd.DataFrame) -> pd.DataFrame:
-    df = df.copy()
-    if "score_risco" in df.columns:
-        df["score_risco"] = pd.to_numeric(df["score_risco"], errors="coerce")
-    return df
+    return pd.DataFrame(), False, "nenhum CSV de agregados tem região, cidade ou gleba"
 
 
 def _nivel(score: float) -> str:
@@ -104,85 +84,71 @@ def _nivel(score: float) -> str:
     return "BAIXO"
 
 
-st.title("🗺️ Risco por Região e Gleba")
-st.markdown(
-    "Acompanhe a distribuição do risco por localização e a evolução das áreas "
-    "com maior exposição operacional."
+ui.cabecalho(
+    "Risco por região e gleba",
+    "Onde o risco se concentra, como ele evolui por gleba e quais áreas pedem atenção primeiro.",
 )
-st.divider()
 
 df, possui_geo, fonte = carregar_fontes()
 
 if not possui_geo:
-    st.info(
-        "**Dados geográficos não disponíveis para os registros históricos atuais.** "
-        "A base atual não possui região, cidade ou gleba associada às operações. "
-        "Por isso, esta página não atribui localidades artificialmente aos dados."
-    )
+    with ui.cartao("sem-geo"):
+        ui.estado_vazio(
+            "map",
+            "As operações registradas ainda não têm localização",
+            "O histórico atual não tem região, cidade ou gleba, e esta página não inventa localidades. "
+            "O mapa e o ranking de glebas aparecem quando os agregados trouxerem "
+            "<code>REGIAO</code> ou <code>cidade_gleba</code>.",
+        )
+        st.caption(f"Fonte consultada: {fonte}.")
 
-    st.subheader("Estrutura geográfica disponível no projeto")
-    st.markdown(
-        "O projeto já possui suporte a `REGIAO`, `cidade_gleba` e coordenadas no "
-        "fluxo de integração. Quando uma fonte histórica com esses campos estiver "
-        "disponível, os filtros e análises desta página poderão utilizá-la diretamente."
-    )
-
-    st.warning(
-        "**Heatmap, tendência diária por gleba e Top 3 glebas não podem ser "
-        "calculados de forma válida com a base histórica atual.**"
-    )
-
-    # Mantém uma visão contextual que pode ser calculada com os dados atuais,
-    # sem apresentá-la como análise geográfica.
     detalhado = AGREGADOS_DIR / "agregados_detalhados.csv"
     if detalhado.exists():
         try:
             contexto = pd.read_csv(detalhado)
-            if "tipo_solo" in contexto.columns and "score_medio" in contexto.columns:
+            if {"tipo_solo", "score_medio", "qtd_operacoes"}.issubset(contexto.columns):
                 contexto["score_medio"] = pd.to_numeric(contexto["score_medio"], errors="coerce")
-                st.subheader("Contexto operacional por tipo de solo")
                 solo = (
                     contexto.groupby("tipo_solo", as_index=False)
                     .agg(score_medio=("score_medio", "mean"), operacoes=("qtd_operacoes", "sum"))
                     .sort_values("score_medio", ascending=False)
                 )
                 solo["score_medio"] = solo["score_medio"].round(1)
-                st.dataframe(solo, use_container_width=True, hide_index=True)
+                solo["tipo_solo"] = solo["tipo_solo"].astype(str).str.capitalize()
+                with ui.cartao("contexto-solo"):
+                    st.subheader("Enquanto isso: risco por tipo de solo")
+                    st.dataframe(
+                        solo.rename(columns={"tipo_solo": "Tipo de solo", "score_medio": "Score médio",
+                                             "operacoes": "Operações"}),
+                        hide_index=True,
+                        width="stretch",
+                    )
         except Exception:
             pass
-
-    st.caption(f"Fonte consultada: {fonte}")
-    st.caption("AgroRisk AI · Challenge FIAP/Sompo · Sprint 4 · 2026")
     st.stop()
 
-# -----------------------------------------------------------------------------
-# Fluxo executado somente quando existe uma fonte geográfica real.
-# -----------------------------------------------------------------------------
+# ─── Fluxo com fonte geográfica real ──────────────────────────────────────────
 
-df = _score_numerico(df)
+if "score_risco" in df.columns:
+    df["score_risco"] = pd.to_numeric(df["score_risco"], errors="coerce")
 
-with st.sidebar:
-    st.subheader("Filtros")
-
+with ui.cartao("filtros"):
+    f1, f2, f3 = st.columns(3)
     if "estado" in df.columns:
-        estados = sorted(df["estado"].dropna().astype(str).unique())
-        estado = st.selectbox("Estado", ["Todos"] + estados)
+        estado = f1.selectbox("Estado", ["Todos"] + sorted(df["estado"].dropna().astype(str).unique()))
     else:
         estado = "Todos"
 
     if "cidade" in df.columns:
-        cidades_base = df if estado == "Todos" or "estado" not in df.columns else df[df["estado"].astype(str) == estado]
-        cidades = sorted(cidades_base["cidade"].dropna().astype(str).unique())
-        cidade = st.selectbox("Cidade", ["Todas"] + cidades)
+        base = df if estado == "Todos" or "estado" not in df.columns else df[df["estado"].astype(str) == estado]
+        cidade = f2.selectbox("Cidade", ["Todas"] + sorted(base["cidade"].dropna().astype(str).unique()))
     elif "cidade_gleba" in df.columns:
-        cidades = sorted(df["cidade_gleba"].dropna().astype(str).unique())
-        cidade = st.selectbox("Cidade/Gleba", ["Todas"] + cidades)
+        cidade = f2.selectbox("Cidade ou gleba", ["Todas"] + sorted(df["cidade_gleba"].dropna().astype(str).unique()))
     else:
         cidade = "Todas"
 
     if "tipo_solo" in df.columns:
-        solos = sorted(df["tipo_solo"].dropna().astype(str).unique())
-        solo = st.selectbox("Tipo de solo", ["Todos"] + solos)
+        solo = f3.selectbox("Tipo de solo", ["Todos"] + sorted(df["tipo_solo"].dropna().astype(str).unique()))
     else:
         solo = "Todos"
 
@@ -196,15 +162,15 @@ if solo != "Todos" and "tipo_solo" in filtrado.columns:
     filtrado = filtrado[filtrado["tipo_solo"].astype(str) == solo]
 
 if filtrado.empty:
-    st.warning("Nenhum registro encontrado para os filtros selecionados.")
+    st.info("**Nenhum registro com esses filtros.** Volte algum filtro para \"Todos\".",
+            icon=":material/filter_alt_off:")
     st.stop()
 
 if "score_risco" not in filtrado.columns:
-    st.warning("A fonte geográfica encontrada não possui score de risco para esta análise.")
+    st.info("**A fonte geográfica não tem score de risco.** Sem ele não dá para comparar as áreas.",
+            icon=":material/info:")
     st.stop()
 
-# Heatmap-style table por cidade/gleba.
-st.subheader("Risco por cidade/gleba")
 coluna_local = "cidade" if "cidade" in filtrado.columns else "cidade_gleba"
 resumo = (
     filtrado.groupby(coluna_local, dropna=False)
@@ -214,18 +180,26 @@ resumo = (
 resumo["score_medio"] = resumo["score_medio"].round(1)
 resumo["nivel"] = resumo["score_medio"].apply(_nivel)
 
-st.dataframe(
-    resumo.style.map(
-        lambda valor: f"background-color: {CORES_RISCO.get(_nivel(float(valor)), '')}; color: white; font-weight: bold"
-        if isinstance(valor, (int, float)) and not pd.isna(valor) and valor == resumo["score_medio"].iloc[0]
-        else "",
-        subset=["score_medio"],
-    ),
-    use_container_width=True,
-    hide_index=True,
-)
+top3 = resumo.sort_values("score_medio", ascending=False).head(3)
+st.subheader("As 3 áreas de maior risco")
+for coluna, (_, row) in zip(st.columns(3), top3.iterrows()):
+    nivel = _nivel(float(row["score_medio"]))
+    with coluna, ui.cartao(f"area-{row[coluna_local]}"):
+        st.metric(str(row[coluna_local]), f"{float(row['score_medio']):.1f}")
+        ui.badge_risco(nivel)
+        st.caption(f"{RECOMENDACOES[nivel]} Operações consideradas: {int(row['operacoes'])}.")
 
-# Tendência diária — somente quando a fonte possui data real.
+with ui.cartao("por-local"):
+    st.subheader("Risco por cidade ou gleba")
+    tabela = resumo.sort_values("score_medio", ascending=False).copy()
+    tabela["nivel"] = tabela["nivel"].map(ui.NOMES_RISCO)
+    st.dataframe(
+        tabela.rename(columns={coluna_local: "Local", "score_medio": "Score médio",
+                               "operacoes": "Operações", "nivel": "Nível"}),
+        hide_index=True,
+        width="stretch",
+    )
+
 if "data" in filtrado.columns:
     tendencia = filtrado.copy()
     tendencia["data"] = pd.to_datetime(tendencia["data"], errors="coerce")
@@ -235,27 +209,12 @@ if "data" in filtrado.columns:
         tendencia = tendencia[tendencia["data"] >= corte]
         diaria = tendencia.groupby(tendencia["data"].dt.date, as_index=False)["score_risco"].mean()
         diaria.columns = ["data", "score_medio"]
-        st.subheader("Tendência diária — últimos 30 dias")
-        fig = px.line(diaria, x="data", y="score_medio", markers=True)
-        fig.update_yaxes(title="Score médio", range=[0, 100])
-        fig.update_xaxes(title="Data")
-        st.plotly_chart(fig, use_container_width=True)
-
-# Top 3 localidades e recomendações.
-top3 = resumo.sort_values("score_medio", ascending=False).head(3)
-st.subheader("Top 3 áreas de maior risco")
-
-for _, row in top3.iterrows():
-    local = row[coluna_local]
-    score = float(row["score_medio"])
-    nivel = _nivel(score)
-    with st.container(border=True):
-        c1, c2 = st.columns([1, 3])
-        with c1:
-            st.metric(str(local), f"{score:.1f}", nivel)
-        with c2:
-            st.markdown(f"**Recomendação preventiva:** {RECOMENDACOES[nivel]}")
-            st.caption(f"Operações consideradas: {int(row['operacoes'])}")
+        with ui.cartao("tendencia"):
+            st.subheader("Tendência diária nos últimos 30 dias")
+            fig = px.line(diaria, x="data", y="score_medio", markers=True,
+                          color_discrete_sequence=[ui.VERDE])
+            fig.update_yaxes(title="Score médio", range=[0, 100])
+            fig.update_xaxes(title="")
+            st.plotly_chart(ui.estilizar_plotly(fig), width="stretch")
 
 st.caption(f"Fonte geográfica: {fonte}")
-st.caption("AgroRisk AI · Challenge FIAP/Sompo · Sprint 4 · 2026")

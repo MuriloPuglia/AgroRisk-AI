@@ -83,7 +83,7 @@ with col3, ui.cartao("solo"):
     ax.set_ylabel("Operações")
     ax.set_xlabel("")
     ax.tick_params(axis="x", rotation=0)
-    ax.legend(title="")
+    ax.legend(title="", loc="upper center", bbox_to_anchor=(0.5, -0.1), ncol=3)
     st.pyplot(fig, width="stretch")
     plt.close(fig)
 
