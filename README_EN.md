@@ -22,11 +22,11 @@
 
 ## 👥 Team & Members
 
-- **Danilo Lopes Almeida** — RM573041 (Backend & Orchestration)
-- **Ana Beatriz Grião Mariaas part of the** — RM570058 (Data Engineering)
-- **Murilo Puglia Nunes** — RM568778 (Data Integration)
-- **Rodnei Reis** — RM57287 (Information Security)
-- **Miryam Marcele Defanti Araújo** — RM573988 (Interface & Documentation)
+- **Danilo Lopes Almeida** 
+- **Ana Beatriz Grião Mariaas part of the** 
+- **Murilo Puglia Nunes** 
+- **Rodnei Reis** 
+- **Miryam Marcele Defanti Araújo** 
 
 **Advisor:** Nicolly de Souza  
 **Institution:** FIAP - Faculdade de Informática e Administração Paulista  
